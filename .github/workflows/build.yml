@@ -85,6 +85,16 @@ on:
           - "1475"
           - "1500"
         default: "1100"
+      panel_refresh_rates:
+        description: "Panel refresh rates in Hz, comma separated, 4 to 90 (example: 10,24,30,60,90). Sorted automatically. Empty keeps the stock 30/50/60/90 modes."
+        required: false
+        type: string
+        default: ""
+      panel_oc_92hz:
+        description: Turn the 90 Hz mode into a real 92 Hz overclock
+        required: true
+        type: boolean
+        default: false
       clone_external_modules:
         description: Clone fixed external modules from Asmodeus7999/MTK_kernel_modules
         required: true
@@ -114,6 +124,8 @@ jobs:
       KERNEL_LOCALVERSION: ${{ inputs.localversion }}
       CLONE_EXTERNAL_MODULES: ${{ inputs.clone_external_modules }}
       GPU_OC_TARGET: ${{ inputs.gpu_oc_target }}
+      PANEL_REFRESH_RATES: ${{ inputs.panel_refresh_rates }}
+      PANEL_OC_92HZ: ${{ inputs.panel_oc_92hz }}
     steps:
       - name: Checkout builder
         uses: actions/checkout@v4

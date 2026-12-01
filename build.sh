@@ -233,6 +233,14 @@ case "${LTO_MODE,,}" in
     *) die "Unknown LTO_MODE: $LTO_MODE (expected thin or full)" ;;
 esac
 
+PANEL_REFRESH_RATES="${PANEL_REFRESH_RATES:-}"
+PANEL_OC_92HZ="${PANEL_OC_92HZ:-false}"
+PANEL_SOURCE_REL="drivers/gpu/drm/panel/panel-nt36672c-tianma-fhdp-dsi-vdo-90hz-l19a.c"
+PANEL_PATCH=false
+if [[ -n "${PANEL_REFRESH_RATES//[[:space:]]/}" || "$PANEL_OC_92HZ" == "true" ]]; then
+    PANEL_PATCH=true
+fi
+
 command -v git >/dev/null || die "git is required"
 command -v curl >/dev/null || die "curl is required"
 command -v python3 >/dev/null || die "python3 is required"
@@ -247,6 +255,12 @@ log "Root variant: $ROOT_VARIANT"
 log "External modules clone: $CLONE_EXTERNAL"
 log "LTO mode: $LTO_MODE"
 log "Module selection: ${MODULE_SELECTION:-ALL}"
+if [[ "$PANEL_PATCH" == true ]]; then
+    # Validate the panel options now so a typo fails before the long source sync.
+    python3 "$ROOT_DIR/panel/generate_panel_modes.py" --check "$PANEL_REFRESH_RATES" "$PANEL_OC_92HZ"
+else
+    log "Panel refresh modes: stock"
+fi
 
 rm -rf "$WORKSPACE" "$RELEASE_DIR"
 mkdir -p "$WORKSPACE" "$RELEASE_DIR"
@@ -317,6 +331,13 @@ PY
     log "Applied GPU thermal-AP override for GPU overclock"
 else
     log "GPU OC disabled. Keeping stock thermal-AP behavior."
+fi
+
+if [[ "$PANEL_PATCH" == true ]]; then
+    PANEL_SOURCE="$KERNEL_DIR/$PANEL_SOURCE_REL"
+    [[ -s "$PANEL_SOURCE" ]] || die "Panel driver source missing: $PANEL_SOURCE_REL"
+    python3 "$ROOT_DIR/panel/generate_panel_modes.py" "$PANEL_SOURCE" "$PANEL_REFRESH_RATES" "$PANEL_OC_92HZ"
+    log "Applied panel refresh-rate modes"
 fi
 
 [[ -s "$KERNEL_DIR/build.config.rock" ]] || die "build.config.rock not found in kernel source"

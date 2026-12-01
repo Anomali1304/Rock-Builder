@@ -19,6 +19,8 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 | Separate Kernel / Modules ZIP | Complete |
 | Replaceable MT6789 GPU OPP Header | Complete |
 | Automatic GPU OPP Overclock | Complete |
+| Selectable Panel Refresh Rates | Complete |
+| Panel 92 Hz Overclock Toggle | Complete |
 
 ## Features
 
@@ -31,6 +33,8 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 - Configure kernel name, local version, and ZIP prefix.
 - Override the MT6789 GPU frequency and voltage table from `gpu/gpufreq_mt6789.h`.
 - Select a GPU maximum frequency from 1100 to 1500 MHz in 25 MHz steps.
+- Type your own panel refresh rates in the workflow; they are sorted ascending automatically.
+- Optional real 92 Hz panel overclock toggle, off by default.
 - Automatically patch `LIMIT_THERMAL_AP` to allow generated GPU OPPs when GPU OC is enabled. Other GPU limiters remain active.
 
 ## Build
@@ -52,6 +56,8 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 | Root Variant | Vanilla, KSU Next, BakaSU |
 | External Modules | Enabled or Disabled |
 | GPU OC Target | 1100 to 1500 MHz, 25 MHz steps |
+| Panel Refresh Rates | Comma separated Hz, 4 to 90. Empty keeps stock 30/50/60/90 |
+| Panel 92 Hz OC | Enabled or Disabled (default Disabled) |
 | Module Selection | Required list by default, or comma-separated names |
 
 Leave the module selection empty to build all configured modules.
@@ -59,6 +65,16 @@ Leave the module selection empty to build all configured modules.
 ## GPU Overclock
 
 The builder copies `gpu/gpufreq_mt6789.h` over the kernel source header before compilation. Set the GPU OC target in the workflow. The generator adds OPPs above 1100 MHz in 25 MHz steps. It extrapolates voltage from the first five stock OPPs, rounds up to the 625-unit PMIC step, validates hardware limits, and updates AVS, aging, segment, and MCL50 indices. AVS remains enabled. Calculated voltage is a starting point and does not guarantee silicon stability.
+
+## Panel Refresh Rates
+
+The builder rewrites the mode list of `panel-nt36672c-tianma-fhdp-dsi-vdo-90hz-l19a.c` before compilation.
+
+- Enter any rates in **panel_refresh_rates**, for example `10,24,30,50,60,90`. Values are sorted ascending and duplicates are removed. The mode index follows that order.
+- Rates from 4 to 90 Hz are accepted, up to 12 modes. Leave the field empty to keep the stock 30/50/60/90 modes.
+- 30, 50, 60 and 90 Hz use the stock panel timing. Other rates scale the vertical total from the closest stock mode so the line time stays the same. 60 Hz stays the boot default when present, otherwise the rate closest to it.
+- **panel_oc_92hz** replaces the 90 Hz mode with 92 Hz by raising the pixel clock and the DSI PLL and data rate by about 2.2 percent. It is off by default.
+- The build log prints the final mode table. Test every added rate on the device before daily use.
 
 ## Output
 
