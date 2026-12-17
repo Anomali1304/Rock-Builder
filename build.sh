@@ -420,7 +420,7 @@ replacements = (
 )
 for old, new in replacements:
     count = source.count(old)
-    expected = 1 if "int group_id, int order" in old else 2
+    expected = 1 if "group_id, int order" in old else 2
     if count != expected:
         raise SystemExit(f"Unexpected MGM signature pattern {old!r}: expected {expected}, found {count}")
     source = source.replace(old, new)
