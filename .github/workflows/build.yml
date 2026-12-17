@@ -8,11 +8,10 @@ on:
         required: true
         type: choice
         options:
-          - Anomali1304
           - Asmodeus7999
-        default: Anomali1304
+        default: Asmodeus7999
       mali_driver:
-        description: Mali kernel driver version (r54p1 requires Asmodeus7999 6.12)
+        description: Mali kernel driver version (build targets Asmodeus7999 Linux 6.12)
         required: true
         type: choice
         options:

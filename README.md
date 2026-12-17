@@ -25,7 +25,7 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 
 ## Features
 
-- Build from supported Xiaomi Rock kernel sources.
+- Build the Asmodeus Xiaomi Rock Linux 6.12 source with matching Android 16 GKI infrastructure.
 - Choose GKI, ZyC, or a custom Clang toolchain.
 - Select Thin or Full LTO.
 - Choose Vanilla, KernelSU Next, or BakaSU.
@@ -52,7 +52,7 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 
 | Option | Choices |
 |---|---|
-| Kernel Source | Anomali1304, Asmodeus7999 |
+| Kernel Source | Asmodeus7999 `6.12` (default and only supported source) |
 | Mali Driver | r32p1 (default), r54p1 (experimental; Asmodeus7999 only) |
 | Clang | GKI, ZyC, Custom |
 | LTO | Thin, Full |
@@ -90,8 +90,7 @@ The workflow uploads two separate artifacts:
 
 ## Sources & Credits
 
-- [Anomali1304 Kernel Source](https://github.com/Anomali1304/android_kernel_xiaomi_rock)
-- [Asmodeus7999 Kernel Source](https://github.com/Asmodeus7999/android_kernel_xiaomi_rock)
+- [Asmodeus7999 Kernel Source (`6.12`)](https://github.com/Asmodeus7999/android_kernel_xiaomi_rock/tree/6.12)
 - [Android Common Kernel](https://android.googlesource.com/kernel/common/)
 - [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next)
 - [SUSFS](https://github.com/simonpunk/susfs4ksu)

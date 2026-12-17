@@ -9,9 +9,9 @@ OUT_DIR="$WORKSPACE/out"
 MODULES_DIR="$WORKSPACE/vendor/mediatek/kernel_modules"
 RELEASE_DIR="$ROOT_DIR/dist"
 
-GKI_MANIFEST_BRANCH="common-android12-5.10-lts"
+GKI_MANIFEST_BRANCH="common-android16-6.12-lts"
 EXTERNAL_MODULES_REPO="https://github.com/Asmodeus7999/MTK_kernel_modules.git"
-EXTERNAL_MODULES_BRANCH="rock-u-oss"
+EXTERNAL_MODULES_BRANCH="6.12"
 ANYKERNEL_REPO="https://github.com/Anomali1304/AnyKernel3.git"
 ANYKERNEL_BRANCH="rock"
 
@@ -24,7 +24,7 @@ install_susfs() {
     log "Attempting SUSFS integration"
     local sus_tmp="$WORK_DIR/susfs-source"
     rm -rf "$sus_tmp"
-    if ! git clone --depth=1 --single-branch --branch gki-android12-5.10 \
+    if ! git clone --depth=1 --single-branch --branch gki-android16-6.12 \
         https://gitlab.com/simonpunk/susfs4ksu.git "$sus_tmp"; then
         log "SUSFS source unavailable. Continuing without SUSFS."
         return 0
@@ -32,7 +32,7 @@ install_susfs() {
     cp "$sus_tmp"/kernel_patches/fs/* "$KERNEL_DIR/fs/" 2>/dev/null || true
     cp "$sus_tmp"/kernel_patches/include/linux/* "$KERNEL_DIR/include/linux/" 2>/dev/null || true
     if ! patch -d "$KERNEL_DIR" -p1 --forward --no-backup-if-mismatch \
-        < "$sus_tmp/kernel_patches/50_add_susfs_in_gki-android12-5.10.patch"; then
+        < "$sus_tmp/kernel_patches/50_add_susfs_in_gki-android16-6.12.patch"; then
         log "SUSFS patch did not apply cleanly. Checking required files."
     fi
     if grep -q 'set_nameidata(nd, old_dfd, fake_filename, NULL)' "$KERNEL_DIR/fs/namei.c" 2>/dev/null; then
@@ -205,17 +205,13 @@ PY
 }
 
 
-case "${KERNEL_SOURCE:-Anomali1304}" in
-    Anomali1304)
-        KERNEL_REPO="https://github.com/Anomali1304/android_kernel_xiaomi_rock.git"
-        KERNEL_BRANCH="android12-5.10"
-        ;;
+KERNEL_SOURCE="${KERNEL_SOURCE:-Asmodeus7999}"
+case "$KERNEL_SOURCE" in
     Asmodeus7999)
         KERNEL_REPO="https://github.com/Asmodeus7999/android_kernel_xiaomi_rock.git"
         KERNEL_BRANCH="6.12"
-        EXTERNAL_MODULES_BRANCH="6.12"
         ;;
-    *) die "Unknown kernel source: ${KERNEL_SOURCE}" ;;
+    *) die "Unsupported kernel source: $KERNEL_SOURCE (this builder targets Asmodeus Linux 6.12)" ;;
 esac
 
 MODULE_SELECTION="${MODULES:-}"
@@ -225,7 +221,7 @@ case "$MALI_DRIVER" in
     *) die "Unknown MALI_DRIVER: $MALI_DRIVER (expected r32p1 or r54p1)" ;;
 esac
 if [[ "$MALI_DRIVER" == "r54p1" ]]; then
-    [[ "${KERNEL_SOURCE:-Anomali1304}" == "Asmodeus7999" ]] || \
+    [[ "$KERNEL_SOURCE" == "Asmodeus7999" ]] || \
         die "Mali r54p1 is supported only with the Asmodeus7999 6.12 kernel source"
     # r54p1 is imported into the Asmodeus 6.12 external-module tree below.
     CLONE_EXTERNAL_MODULES=true
@@ -404,7 +400,7 @@ source = source[:start] + (
 version_file.write_text(source)
 PY
 if [[ "$CLONE_EXTERNAL" == "true" ]]; then
-    [[ "${KERNEL_SOURCE:-Anomali1304}" == "Asmodeus7999" ]] || \
+    [[ "$KERNEL_SOURCE" == "Asmodeus7999" ]] || \
         die "External MTK modules branch 6.12 is only supported with Asmodeus7999; disable clone_external_modules for other kernel sources"
     log "Cloning Asmodeus MTK modules branch $EXTERNAL_MODULES_BRANCH"
     mkdir -p "$(dirname "$MODULES_DIR")"
