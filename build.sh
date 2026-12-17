@@ -361,9 +361,9 @@ config = re.sub(r"(?m)^CONFIG_LOCALVERSION_AUTO=.*\\n?", "", config)
 config = re.sub(r"(?m)^# CONFIG_MODULE_SCMVERSION is not set\\n?", "", config)
 config = re.sub(r"(?m)^CONFIG_MODULE_SCMVERSION=.*\\n?", "", config)
 config += (
-    f"\\nCONFIG_LOCALVERSION={json.dumps(localversion)}"
-    "\\nCONFIG_LOCALVERSION_AUTO=y"
-    "\\nCONFIG_MODULE_SCMVERSION=y\\n"
+    f"\nCONFIG_LOCALVERSION={json.dumps(localversion)}"
+    "\n# CONFIG_LOCALVERSION_AUTO is not set"
+    "\nCONFIG_MODULE_SCMVERSION=y\n"
 )
 fragment.write_text(config)
 PY
@@ -534,6 +534,7 @@ tools/bazel run \
     --jobs="$(nproc)" \
     --notrim \
     --lto="$LTO_MODE" \
+    --action_env=KBUILD_BUILD_TIMESTAMP="Thu Jan  1 00:00:00 UTC 1970" \
     //common:rock_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
 if [[ "$MALI_DRIVER" == "r54p1" ]]; then
