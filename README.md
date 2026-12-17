@@ -19,6 +19,7 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 | Separate Kernel / Modules ZIP | Complete |
 | Replaceable MT6789 GPU OPP Header | Complete |
 | Automatic GPU OPP Overclock | Complete |
+| Optional Mali r54p1 JM port (experimental) | Experimental |
 | Selectable Panel Refresh Rates | Complete |
 | Panel 92 Hz Overclock Toggle | Complete |
 
@@ -28,6 +29,7 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 - Choose GKI, ZyC, or a custom Clang toolchain.
 - Select Thin or Full LTO.
 - Choose Vanilla, KernelSU Next, or BakaSU.
+- Select the existing Mali r32p1 driver or the experimental r54p1 Job Manager port (Asmodeus 6.12 only).
 - Build all external modules or select specific modules.
 - Generate separate flashable kernel and modules ZIP files.
 - Configure kernel name, local version, and ZIP prefix.
@@ -51,6 +53,7 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 | Option | Choices |
 |---|---|
 | Kernel Source | Anomali1304, Asmodeus7999 |
+| Mali Driver | r32p1 (default), r54p1 (experimental; Asmodeus7999 only) |
 | Clang | GKI, ZyC, Custom |
 | LTO | Thin, Full |
 | Root Variant | Vanilla, KSU Next, BakaSU |
@@ -58,9 +61,11 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 | GPU OC Target | 1100 to 1500 MHz, 25 MHz steps |
 | Panel Refresh Rates | Comma separated Hz, 4 to 90. Empty keeps stock 30/50/60/90 |
 | Panel 92 Hz OC | Enabled or Disabled (default Disabled) |
-| Module Selection | Required list by default, or comma-separated names |
+| Module Selection | Full inventory by default (192 modulesdlkm + 194 modulesvboot entries), or comma-separated module names |
 
 Leave the module selection empty to build all configured modules.
+
+The r54p1 option imports the MT6789 JM port from the Transsion 6.12 modules tree and builds it against the selected Asmodeus 6.12 kernel/provider sources. It retains the r32p1 memory-group-manager and protected-memory-allocator companion modules. A successful compile does not establish userspace GLES/Vulkan compatibility, power-management correctness, or device stability; treat the artifact as a bring-up build and keep a known-good boot image.
 
 ## GPU Overclock
 
@@ -81,7 +86,7 @@ The builder rewrites the mode list of `panel-nt36672c-tianma-fhdp-dsi-vdo-90hz-l
 The workflow uploads two separate artifacts:
 
 - **Kernel ZIP:** Minimal AnyKernel3-based flashable package containing `Image.gz`.
-- **Modules ZIP:** Selected modules under `modules/system/lib/modules/`.
+- **Modules ZIP:** Two top-level folders: `modulesdlkm/` (192 `.ko` files) and `modulesvboot/` (194 `.ko` files, sourced from the kernel tree's `modulesvndr/`). Duplicate basenames remain in both folders when present in both source inventories.
 
 ## Sources & Credits
 

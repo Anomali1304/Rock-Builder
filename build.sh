@@ -212,12 +212,24 @@ case "${KERNEL_SOURCE:-Anomali1304}" in
         ;;
     Asmodeus7999)
         KERNEL_REPO="https://github.com/Asmodeus7999/android_kernel_xiaomi_rock.git"
-        KERNEL_BRANCH="main"
+        KERNEL_BRANCH="6.12"
+        EXTERNAL_MODULES_BRANCH="6.12"
         ;;
     *) die "Unknown kernel source: ${KERNEL_SOURCE}" ;;
 esac
 
 MODULE_SELECTION="${MODULES:-}"
+MALI_DRIVER="${MALI_DRIVER:-r32p1}"
+case "$MALI_DRIVER" in
+    r32p1|r54p1) ;;
+    *) die "Unknown MALI_DRIVER: $MALI_DRIVER (expected r32p1 or r54p1)" ;;
+esac
+if [[ "$MALI_DRIVER" == "r54p1" ]]; then
+    [[ "${KERNEL_SOURCE:-Anomali1304}" == "Asmodeus7999" ]] || \
+        die "Mali r54p1 is supported only with the Asmodeus7999 6.12 kernel source"
+    # r54p1 is imported into the Asmodeus 6.12 external-module tree below.
+    CLONE_EXTERNAL_MODULES=true
+fi
 ROOT_VARIANT="${ROOT_VARIANT:-VANILLA}"
 ZIP_PREFIX="${ZIP_PREFIX:-Rock}"
 KERNEL_NAME="${KERNEL_NAME:-AlterEgo}"
@@ -251,6 +263,7 @@ command -v jq >/dev/null || die "jq is required"
 export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 
 log "Kernel source: $KERNEL_REPO ($KERNEL_BRANCH)"
+log "Mali kernel driver: $MALI_DRIVER"
 log "Root variant: $ROOT_VARIANT"
 log "External modules clone: $CLONE_EXTERNAL"
 log "LTO mode: $LTO_MODE"
@@ -391,7 +404,9 @@ source = source[:start] + (
 version_file.write_text(source)
 PY
 if [[ "$CLONE_EXTERNAL" == "true" ]]; then
-    log "Cloning fixed external modules"
+    [[ "${KERNEL_SOURCE:-Anomali1304}" == "Asmodeus7999" ]] || \
+        die "External MTK modules branch 6.12 is only supported with Asmodeus7999; disable clone_external_modules for other kernel sources"
+    log "Cloning Asmodeus MTK modules branch $EXTERNAL_MODULES_BRANCH"
     mkdir -p "$(dirname "$MODULES_DIR")"
     git clone --depth=1 --single-branch --branch "$EXTERNAL_MODULES_BRANCH" \
         "$EXTERNAL_MODULES_REPO" "$MODULES_DIR"
@@ -404,6 +419,62 @@ else
     else
         log "No in-tree vendor modules found. Disabling EXT_MODULES."
     fi
+fi
+
+if [[ "$MALI_DRIVER" == "r54p1" ]]; then
+    log "Importing MT6789 Mali r54p1 JM port from Transsion modules"
+    R54_IMPORT_DIR="$WORK_DIR/r54p1-import"
+    rm -rf "$R54_IMPORT_DIR"
+    git clone --depth=1 --filter=blob:none --sparse --single-branch \
+        --branch lineage-23.2 \
+        https://github.com/mt6789-transsion/android_vendor_mediatek_kernel_modules-6.12.git \
+        "$R54_IMPORT_DIR"
+    git -C "$R54_IMPORT_DIR" sparse-checkout set gpu/gpu_mali/mali_avalon/mali-r54p1
+
+    R54_SOURCE="$R54_IMPORT_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1"
+    R54_TARGET="$MODULES_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1"
+    R32_BASE="$MODULES_DIR/gpu/gpu_mali/mali_valhall/mali-r32p1/drivers/base/arm"
+    [[ -s "$R54_SOURCE/drivers/gpu/arm/midgard/Kbuild" ]] || die "Transsion r54p1 Kbuild missing"
+    [[ -d "$R32_BASE/memory_group_manager" && -d "$R32_BASE/protected_memory_allocator" ]] || \
+        die "Asmodeus r32p1 MGM/PMA companion sources missing"
+    mkdir -p "$(dirname "$R54_TARGET")"
+    cp -a "$R54_SOURCE" "$R54_TARGET"
+    # The MTK module recipe builds these companion modules from the selected DDK directory.
+    mkdir -p "$R54_TARGET/drivers/base/arm"
+    cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
+    cp -a "$R32_BASE/protected_memory_allocator" "$R54_TARGET/drivers/base/arm/"
+
+    python3 - "$MODULES_DIR/gpu/Makefile" "$R54_TARGET/drivers/gpu/arm/midgard/Kbuild" "$KERNEL_DIR/build.config.rock" <<'PY'
+import pathlib
+import re
+import sys
+
+gpu_make, kbuild, build_config = map(pathlib.Path, sys.argv[1:])
+old = 'mali,mt6789,mali_valhall,mali-r32p1,mali_valhall_r32p1_mt6789'
+new = 'mali,mt6789,mali_avalon,mali-r54p1,mali_avalon_r54p1_mt6789'
+s = gpu_make.read_text()
+if s.count(old) != 2:
+    raise SystemExit(f'Expected two MT6789 r32p1 selectors in gpu/Makefile, found {s.count(old)}')
+gpu_make.write_text(s.replace(old, new))
+
+s = kbuild.read_text()
+old_root = 'DEVICE_MODULES_PATH ?= $(abspath $(src)/../../../../../../../../../device_modules)'
+if s.count(old_root) != 1:
+    raise SystemExit('Unexpected r54p1 DEVICE_MODULES_PATH default')
+s = s.replace(old_root, 'DEVICE_MODULES_PATH ?= $(srctree)')
+old_v2 = '-I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2_legacy/include'
+if s.count(old_v2) != 1:
+    raise SystemExit('Expected one gpufreq v2_legacy include path in r54p1 Kbuild')
+s = s.replace(old_v2, '-I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2/include')
+kbuild.write_text(s)
+
+s = build_config.read_text()
+old_cfg = 'LOCAL_MTK_GPU_VERSION="mali_valhall_r32p1_mt6789"'
+if s.count(old_cfg) != 1:
+    raise SystemExit('Could not uniquely find Rock r32p1 GPU build selector')
+build_config.write_text(s.replace(old_cfg, 'LOCAL_MTK_GPU_VERSION="mali_avalon_r54p1_mt6789"'))
+PY
+    rm -rf "$R54_IMPORT_DIR"
 fi
 
 # Match the GKI build.config preparation used by 3-Cluster-CPU.
@@ -486,51 +557,88 @@ mapfile -t ALL_MODULES < <(find "$OUT_DIR" -type f -name '*.ko' -print | sort -u
 (("${#ALL_MODULES[@]}" > 0)) || die "No .ko modules were produced"
 
 SELECTED_MODULES=()
-if [[ -z "${MODULE_SELECTION//[[:space:]]/}" ]]; then
-    REQUIRED_MODULES_FILE="$ROOT_DIR/modules/required_modules.txt"
-    [[ -s "$REQUIRED_MODULES_FILE" ]] || die "Required module list missing: $REQUIRED_MODULES_FILE"
-    declare -A BUILT_MODULE_MAP=()
-    for module in "${ALL_MODULES[@]}"; do
-        BUILT_MODULE_MAP["$(basename "$module")"]="$module"
-    done
-    MISSING_MODULES=()
-    while IFS= read -r required || [[ -n "$required" ]]; do
-        required="${required%%#*}"
-        required="$(printf '%s' "$required" | xargs)"
-        [[ -n "$required" ]] || continue
-        [[ "$required" == *.ko ]] || required="$required.ko"
-        if [[ -n "${BUILT_MODULE_MAP[$required]:-}" ]]; then
-            SELECTED_MODULES+=("${BUILT_MODULE_MAP[$required]}")
+SELECTED_MODULE_GROUPS=()
+REQUIRED_MODULES_FILE="$ROOT_DIR/modules/required_modules.txt"
+[[ -s "$REQUIRED_MODULES_FILE" ]] || die "Required module list missing: $REQUIRED_MODULES_FILE"
+declare -A BUILT_MODULE_MAP=()
+for module in "${ALL_MODULES[@]}"; do
+    BUILT_MODULE_MAP["$(basename "$module")"]="$module"
+done
+
+REQUIRED_MODULE_NAMES=()
+REQUIRED_MODULE_GROUPS=()
+declare -A MODULE_GROUP_MAP=()
+MISSING_MODULES=()
+while IFS= read -r required || [[ -n "$required" ]]; do
+    required="${required%%#*}"
+    required="$(printf '%s' "$required" | xargs)"
+    [[ -n "$required" ]] || continue
+    [[ "$required" == */* ]] || die "Required module entry must include a package folder: $required"
+    group="${required%%/*}"
+    module_name="${required#*/}"
+    [[ "$module_name" != */* ]] || die "Invalid required module path: $required"
+    case "$group" in
+        modulesdlkm|modulesvboot) ;;
+        *) die "Unknown required module package folder: $group" ;;
+    esac
+    [[ "$module_name" == *.ko ]] || module_name="$module_name.ko"
+    if [[ -n "${BUILT_MODULE_MAP[$module_name]:-}" ]]; then
+        REQUIRED_MODULE_NAMES+=("$module_name")
+        REQUIRED_MODULE_GROUPS+=("$group")
+        if [[ -n "${MODULE_GROUP_MAP[$module_name]:-}" ]]; then
+            MODULE_GROUP_MAP["$module_name"]+=" $group"
         else
-            MISSING_MODULES+=("$required")
+            MODULE_GROUP_MAP["$module_name"]="$group"
         fi
-    done < "$REQUIRED_MODULES_FILE"
+    else
+        MISSING_MODULES+=("$required")
+    fi
+done < "$REQUIRED_MODULES_FILE"
+
+if [[ -z "${MODULE_SELECTION//[[:space:]]/}" ]]; then
     (("${#MISSING_MODULES[@]}" == 0)) || {
         printf '[ERROR] Required modules were not built:\n' >&2
         printf '  %s\n' "${MISSING_MODULES[@]}" >&2
         exit 1
     }
+    for i in "${!REQUIRED_MODULE_NAMES[@]}"; do
+        SELECTED_MODULES+=("${BUILT_MODULE_MAP[${REQUIRED_MODULE_NAMES[$i]}]}")
+        SELECTED_MODULE_GROUPS+=("${REQUIRED_MODULE_GROUPS[$i]}")
+    done
     (("${#SELECTED_MODULES[@]}" > 0)) || die "Required module list is empty"
-    log "Using required module allowlist: ${#SELECTED_MODULES[@]} modules"
 else
     IFS=',' read -ra REQUESTED <<< "$MODULE_SELECTION"
     for requested in "${REQUESTED[@]}"; do
         requested="$(printf '%s' "$requested" | xargs)"
         requested="${requested%.ko}"
         [[ -n "$requested" ]] || continue
-        found=""
-        for module in "${ALL_MODULES[@]}"; do
-            base="$(basename "$module" .ko)"
-            if [[ "$base" == "$requested" ]]; then
-                found="$module"
-                break
-            fi
-        done
+        module_name="$requested.ko"
+        found="${BUILT_MODULE_MAP[$module_name]:-}"
         [[ -n "$found" ]] || die "Requested module not built or not found: $requested"
-        SELECTED_MODULES+=("$found")
+        unset groups
+        if [[ -n "${MODULE_GROUP_MAP[$module_name]:-}" ]]; then
+            read -ra groups <<< "${MODULE_GROUP_MAP[$module_name]}"
+        else
+            groups=(modulesdlkm)
+        fi
+        for group in "${groups[@]}"; do
+            SELECTED_MODULES+=("$found")
+            SELECTED_MODULE_GROUPS+=("$group")
+        done
     done
     (("${#SELECTED_MODULES[@]}" > 0)) || die "No valid module names were provided"
 fi
+
+MODULES_DLKM_COUNT=0
+MODULES_VBOOT_COUNT=0
+for group in "${SELECTED_MODULE_GROUPS[@]}"; do
+    if [[ "$group" == "modulesdlkm" ]]; then
+        MODULES_DLKM_COUNT=$((MODULES_DLKM_COUNT + 1))
+    else
+        MODULES_VBOOT_COUNT=$((MODULES_VBOOT_COUNT + 1))
+    fi
+done
+log "Selected module entries: ${#SELECTED_MODULES[@]} (modulesdlkm: $MODULES_DLKM_COUNT, modulesvboot: $MODULES_VBOOT_COUNT)"
 
 AK_DIR="$WORK_DIR/AnyKernel3"
 STAGE_DIR="$WORK_DIR/package"
@@ -589,7 +697,12 @@ LLVM_STRIP="$(dirname "$CLANG_BIN")/llvm-strip"
 [[ -x "$LLVM_STRIP" ]] || die "llvm-strip not found in selected Clang toolchain: $LLVM_STRIP"
 
 log "Stripping debug information from selected modules"
+declare -A STRIPPED_MODULE_MAP=()
 for module in "${SELECTED_MODULES[@]}"; do
+    if [[ -n "${STRIPPED_MODULE_MAP[$module]:-}" ]]; then
+        continue
+    fi
+    STRIPPED_MODULE_MAP["$module"]=1
     before_size="$(stat -c '%s' "$module")"
     "$LLVM_STRIP" --strip-debug "$module"
     after_size="$(stat -c '%s' "$module")"
@@ -598,17 +711,19 @@ done
 
 MODULE_STAGE="$WORK_DIR/modules-package"
 rm -rf "$MODULE_STAGE"
-mkdir -p "$MODULE_STAGE/lib/modules"
-for module in "${SELECTED_MODULES[@]}"; do
-    cp "$module" "$MODULE_STAGE/lib/modules/"
+mkdir -p "$MODULE_STAGE/modulesdlkm" "$MODULE_STAGE/modulesvboot"
+for i in "${!SELECTED_MODULES[@]}"; do
+    module="${SELECTED_MODULES[$i]}"
+    group="${SELECTED_MODULE_GROUPS[$i]}"
+    cp "$module" "$MODULE_STAGE/$group/"
 done
 (
     cd "$MODULE_STAGE"
-    zip -qr9 "$RELEASE_DIR/$MODULES_ZIP" lib
+    zip -qr9 "$RELEASE_DIR/$MODULES_ZIP" modulesdlkm modulesvboot
 )
 unzip -tq "$RELEASE_DIR/$MODULES_ZIP" >/dev/null
 
-log "Built modules: ${#SELECTED_MODULES[@]}"
+log "Built module entries: ${#SELECTED_MODULES[@]} (modulesdlkm: $MODULES_DLKM_COUNT, modulesvboot: $MODULES_VBOOT_COUNT)"
 log "Flashable kernel ZIP: dist/$KERNEL_ZIP"
 log "Modules ZIP: dist/$MODULES_ZIP"
 log "Kernel ZIP size: $(du -h "$RELEASE_DIR/$KERNEL_ZIP" | cut -f1)"

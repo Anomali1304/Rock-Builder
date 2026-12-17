@@ -11,6 +11,14 @@ on:
           - Anomali1304
           - Asmodeus7999
         default: Anomali1304
+      mali_driver:
+        description: Mali kernel driver version (r54p1 requires Asmodeus7999 6.12)
+        required: true
+        type: choice
+        options:
+          - r32p1
+          - r54p1
+        default: r32p1
       zip_prefix:
         description: ZIP filename prefix
         required: true
@@ -58,7 +66,7 @@ on:
           - BakaSU
         default: Vanilla
       modules:
-        description: Module names separated by commas. Empty packages the required module list (190 modules).
+        description: Module names separated by commas. Empty packages all 386 inventory entries in modulesdlkm/ and modulesvboot/.
         required: false
         type: string
         default: ""
@@ -114,6 +122,7 @@ jobs:
     timeout-minutes: 240
     env:
       KERNEL_SOURCE: ${{ inputs.kernel_source }}
+      MALI_DRIVER: ${{ inputs.mali_driver }}
       MODULES: ${{ inputs.modules }}
       ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' }}
       CLANG_VENDOR: ${{ inputs.clang_vendor }}
