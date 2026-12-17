@@ -197,7 +197,7 @@ for file in build.config.common build.config.aarch64; do
     cp "$KERNEL_DIR/$file" "$WORKSPACE/$file"
 done
 
-log "Replacing GKI common source with selected Rock kernel"
+log "Preparing ViceVersa POCO M5 kernel source"
 rm -rf "$KERNEL_DIR"
 git clone --depth=1 --single-branch --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "$KERNEL_DIR"
 git -C "$KERNEL_DIR" checkout --quiet "$KERNEL_BRANCH"
@@ -518,7 +518,7 @@ mkdir -p "$OUT_DIR"
 
 export KCFLAGS="${KCFLAGS:+$KCFLAGS }-Wno-unused-command-line-argument"
 
-log "Building Rock MT6789 kernel with Android Kleaf (LTO=$LTO_MODE)"
+log "Building ViceVersa for POCO M5 (rock / stone, MT6789) with Android Kleaf (LTO=$LTO_MODE)"
 cd "$WORKSPACE"
 tools/bazel run \
     --jobs="$(nproc)" \
