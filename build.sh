@@ -134,6 +134,8 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
 fi
 ROOT_VARIANT="${ROOT_VARIANT:-VANILLA}"
 KERNEL_NAME="${KERNEL_NAME:-ViceVersa}"
+[[ "$KERNEL_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$ ]] || \
+    die "Invalid KERNEL_NAME: use 1-32 characters (letters, digits, dot, underscore, hyphen), starting with a letter or digit"
 ZIP_PREFIX="$KERNEL_NAME"
 KERNEL_LOCALVERSION="-$KERNEL_NAME"
 CLONE_EXTERNAL="${CLONE_EXTERNAL_MODULES:-false}"
