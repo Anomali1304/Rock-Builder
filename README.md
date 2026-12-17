@@ -7,7 +7,7 @@
 <h1 align="center">ViceVersa Kernel</h1>
 
 <p align="center">
-  POCO M5 (stone) · MediaTek MT6789 · Android 16 · Linux 6.12
+  POCO M5 (rock / stone) · MediaTek MT6789 · Android 16 · Linux 6.12
   <br>
   Kleaf-based kernel build and packaging automation.
 </p>
@@ -23,7 +23,7 @@
 
 ## Project
 
-ViceVersa is a device-specific builder for the POCO M5 (stone), powered by the MediaTek MT6789 platform. It combines the Asmodeus Rock 6.12 kernel source with the Android 16 GKI manifest, Kleaf, and the manifest-provided hermetic toolchain.
+ViceVersa is a device-specific builder for the POCO M5 (rock / stone), powered by the MediaTek MT6789 platform. It combines the Asmodeus Rock 6.12 kernel source with the Android 16 GKI manifest, Kleaf, and the manifest-provided hermetic toolchain.
 
 This repository builds and packages kernel images and selected kernel modules. A successful compilation confirms build integration only. It does not certify runtime compatibility or stability on every firmware and ROM.
 
@@ -137,6 +137,6 @@ ZIP creation and structural checks do not replace device-side installation and b
 
 ## Scope
 
-This builder is configured for the POCO M5 (stone, MT6789). It is not advertised as a generic GKI builder or as a universal MT6789 device builder. Other devices require their own verified kernel source, device configuration, partition layout, module inventory, display configuration, and installation validation.
+This builder is configured for the POCO M5 (rock / stone, MT6789). It is not advertised as a generic GKI builder or as a universal MT6789 device builder. Other devices require their own verified kernel source, device configuration, partition layout, module inventory, display configuration, and installation validation.
 
 Build and flash at your own risk. Keep a known-good boot image and a working recovery method.
