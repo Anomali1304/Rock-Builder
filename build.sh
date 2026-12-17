@@ -292,18 +292,13 @@ repo init --no-repo-verify \
     --groups=default,ddk,ddk-external
 repo sync -c -j"$(nproc)" --no-tags --no-clone-bundle --force-sync
 
-# The manifest marks kernel/build as a DDK project. Fetch it explicitly so
-# the Kleaf entrypoint is present even when repo group filtering omits it.
-if [[ ! -s "$WORKSPACE/build/kernel/build.sh" ]]; then
-    log "Fetching Android kernel/build entrypoint explicitly"
-    # repo sync may leave a non-empty project checkout without the expected
-    # Kleaf entrypoint. Replace that directory with the pinned kernel/build tree.
-    rm -rf "$WORKSPACE/build/kernel"
-    mkdir -p "$WORKSPACE/build"
-    git clone --depth=1 --single-branch --branch main-kernel-2025 \
-        https://android.googlesource.com/kernel/build "$WORKSPACE/build/kernel"
-fi
-[[ -s "$WORKSPACE/build/kernel/build.sh" ]] || die "Android kernel/build entrypoint is still missing"
+# Android 16 / 6.12 uses Kleaf. build/kernel/build.sh is not part of
+# this branch; repo sync supplies the Bazel wrapper and workspace files.
+[[ -s "$WORKSPACE/build/kernel/kleaf/bazel.sh" ]] || die "Kleaf Bazel launcher is missing"
+[[ -s "$WORKSPACE/build/kernel/kleaf/bazel.WORKSPACE" ]] || die "Kleaf WORKSPACE is missing"
+mkdir -p "$WORKSPACE/tools"
+ln -sfn build/kernel/kleaf/bazel.sh "$WORKSPACE/tools/bazel"
+ln -sfn build/kernel/kleaf/bazel.WORKSPACE "$WORKSPACE/WORKSPACE"
 
 for file in build.config.common build.config.aarch64; do
     [[ -s "$KERNEL_DIR/$file" ]] || die "GKI file missing: $KERNEL_DIR/$file"
@@ -365,7 +360,34 @@ if [[ "$PANEL_PATCH" == true ]]; then
 fi
 
 [[ -s "$KERNEL_DIR/build.config.rock" ]] || die "build.config.rock not found in kernel source"
-[[ -s "$WORKSPACE/build/kernel/build.sh" ]] || die "GKI build/kernel/build.sh not found in workspace"
+[[ -s "$KERNEL_DIR/BUILD.bazel" ]] || die "Asmodeus Kleaf BUILD.bazel is missing"
+
+# Export the device fragments to Bazel. Kleaf applies them on top of GKI
+# defconfig; legacy PRE_DEFCONFIG_CMDS in build.config.rock are not executed.
+python3 - "$KERNEL_DIR/BUILD.bazel" <<'PY'
+import pathlib
+import sys
+
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+marker = 'name = "rock_defconfig_fragments"'
+if marker not in s:
+    s += """
+
+# Rock / MT6789 device configuration consumed by Kleaf.
+filegroup(
+    name = "rock_defconfig_fragments",
+    srcs = [
+        "arch/arm64/configs/rock_612.fragment",
+        "arch/arm64/configs/rock.fragment",
+    ],
+    visibility = ["//visibility:public"],
+)
+"""
+    p.write_text(s)
+PY
+[[ -s "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" ]] || die "Rock MT6789 Kleaf fragment is missing"
+[[ -s "$KERNEL_DIR/arch/arm64/configs/rock.fragment" ]] || die "Generated root configuration fragment is missing"
 
 for file in build.config.common build.config.aarch64; do
     [[ -s "$WORKSPACE/$file" ]] || die "Saved GKI config missing: $file"
@@ -557,11 +579,20 @@ export KBUILD_BUILD_VERSION="1"
 
 export KCFLAGS="${KCFLAGS:+$KCFLAGS }-Wno-unused-command-line-argument"
 
-log "Compiling kernel and configured modules with $CLANG_VENDOR Clang (LTO=$LTO_MODE)"
-LTO="$LTO_MODE" BUILD_CONFIG=common/build.config.rock OUT_DIR="$OUT_DIR" bash build/kernel/build.sh 2>&1 | tee "$WORKSPACE/build.log"
+log "Building Rock MT6789 kernel with Android Kleaf (LTO=$LTO_MODE)"
+cd "$WORKSPACE"
+tools/bazel run \
+    --jobs="$(nproc)" \
+    --notrim \
+    --defconfig_fragment=//common:rock_defconfig_fragments \
+    //common:kernel_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
-IMAGE="$(find "$OUT_DIR" "$KERNEL_DIR" -type f -name Image.gz -not -path '*/obj/*' -print -quit)"
-[[ -n "$IMAGE" && -s "$IMAGE" ]] || die "Image.gz was not produced. Refusing to package an uncompressed Image."
+IMAGE="$(find "$OUT_DIR/dist" -type f \\( -name Image.gz -o -name Image \\) -print -quit)"
+[[ -n "$IMAGE" && -s "$IMAGE" ]] || die "Kleaf distribution did not contain Image or Image.gz"
+if [[ "$IMAGE" == */Image ]]; then
+    gzip -n -9 -c "$IMAGE" > "$OUT_DIR/dist/Image.gz"
+    IMAGE="$OUT_DIR/dist/Image.gz"
+fi
 
 log "Collecting module files"
 mapfile -t ALL_MODULES < <(find "$OUT_DIR" -type f -name '*.ko' -print | sort -u)
