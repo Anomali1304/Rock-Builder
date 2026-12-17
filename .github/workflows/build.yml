@@ -11,11 +11,6 @@ on:
           - r32p1
           - r54p1
         default: r54p1
-      kernel_name:
-        description: 1-32 safe characters. One name for kernel identity, ZIPs, and artifacts
-        required: true
-        type: string
-        default: ViceVersa
       lto:
         description: Link-time optimization mode
         required: true
@@ -93,7 +88,6 @@ jobs:
       MODULES: ${{ inputs.modules }}
       ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' }}
       LTO_MODE: ${{ inputs.lto }}
-      KERNEL_NAME: ${{ inputs.kernel_name }}
       CLONE_EXTERNAL_MODULES: ${{ inputs.clone_external_modules }}
       GPU_OC_TARGET: ${{ inputs.gpu_oc_target }}
       PANEL_REFRESH_RATES: ${{ inputs.panel_refresh_rates }}
@@ -161,7 +155,7 @@ jobs:
       - name: Upload flashable kernel ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.kernel_name }}-Kernel-${{ inputs.root_variant }}
+          name: ViceVersa-Kernel-${{ inputs.root_variant }}
           path: dist/*-Kernel-*.zip
           if-no-files-found: error
           retention-days: 14
@@ -169,7 +163,7 @@ jobs:
       - name: Upload modules ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.kernel_name }}-Modules-${{ inputs.root_variant }}
+          name: ViceVersa-Modules-${{ inputs.root_variant }}
           path: dist/*-Modules-*.zip
           if-no-files-found: error
           retention-days: 14
