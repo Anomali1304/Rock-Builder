@@ -370,11 +370,11 @@ import sys
 
 p = pathlib.Path(sys.argv[1])
 s = p.read_text()
-marker = 'common_kernel(\\n    name = "kernel_aarch64",'
+marker = 'common_kernel(\n    name = "kernel_aarch64",'
 start = s.find(marker)
 if start < 0:
     raise SystemExit("Asmodeus BUILD.bazel has no common_kernel kernel_aarch64 target")
-end = s.find("\\n)", start)
+end = s.find("\n)", start)
 if end < 0:
     raise SystemExit("Cannot locate end of kernel_aarch64 target")
 block = s[start:end]
@@ -382,7 +382,7 @@ if "pre_defconfig_fragments" not in block:
     pattern = r'(    defconfig = "arch/arm64/configs/gki_defconfig",)'
     block, count = re.subn(
         pattern,
-        r'\\1\\n    pre_defconfig_fragments = ["arch/arm64/configs/rock.fragment"],',
+        r'\1\n    pre_defconfig_fragments = ["arch/arm64/configs/rock.fragment"],',
         block,
         count=1,
     )
