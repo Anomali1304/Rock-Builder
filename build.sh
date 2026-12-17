@@ -534,7 +534,6 @@ tools/bazel run \
     --jobs="$(nproc)" \
     --notrim \
     --lto="$LTO_MODE" \
-    --action_env=KBUILD_BUILD_TIMESTAMP="Thu Jan  1 00:00:00 UTC 1970" \
     //common:rock_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
 if [[ "$MALI_DRIVER" == "r54p1" ]]; then
