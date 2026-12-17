@@ -435,13 +435,8 @@ source = source[:start] + (
     f'\t" (" {compiler_c} ") %s\\n";\n\n'
 ) + source[end:]
 
-start = source.index("const char linux_banner[] =")
-end = source.index(";", start) + 1
-source = source[:start] + (
-    "const char linux_banner[] =\n"
-    '\t"Linux version " UTS_RELEASE\n'
-    f'\t" (" {compiler_c} ") " UTS_VERSION "\\n";'
-) + source[end:]
+# linux_banner is declared weak in this kernel tree and generated
+# separately by the kernel build. Leave its declaration untouched.
 version_file.write_text(source)
 PY
 if [[ "$CLONE_EXTERNAL" == "true" ]]; then
