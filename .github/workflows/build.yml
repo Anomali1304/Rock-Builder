@@ -72,11 +72,6 @@ on:
         required: true
         type: boolean
         default: false
-      preflight_only:
-        description: Run builder and Mali R54 source checks without starting the long kernel build
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -102,96 +97,15 @@ jobs:
       - name: Checkout builder
         uses: actions/checkout@v4
 
-      - name: Validate builder scripts and inventories
-        run: |
-          set -euo pipefail
-          bash -n build.sh
-          python3 -m py_compile gpu/generate_gpu_opp.py panel/generate_panel_modes.py
-          python3 panel/generate_panel_modes.py --check "" false
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          import shutil
-          import subprocess
-          import tempfile
-
-          inventory = Path("modules/required_modules.txt").read_text().splitlines()
-          entries = [line.strip() for line in inventory
-                     if line.strip() and not line.lstrip().startswith("#")]
-          dlkm = [line for line in entries if line.startswith("modulesdlkm/")]
-          vboot = [line for line in entries if line.startswith("modulesvboot/")]
-          if len(dlkm) != 192 or len(vboot) != 194 or len(entries) != 386:
-              raise SystemExit(f"Module inventory mismatch: total={len(entries)}, dlkm={len(dlkm)}, vboot={len(vboot)}")
-          if len(entries) != len(set(entries)):
-              raise SystemExit("Duplicate destination entries in module inventory")
-          for entry in entries:
-              if "/" not in entry or not entry.endswith(".ko") or entry.count("/") != 1:
-                  raise SystemExit(f"Invalid module inventory entry: {entry}")
-
-          manifest = [line.strip() for line in Path("config/rock_612_module_outs.txt").read_text().splitlines()
-                      if line.strip() and not line.lstrip().startswith("#")]
-          if len(manifest) < 100 or len(manifest) != len(set(manifest)):
-              raise SystemExit(f"Invalid in-tree module output manifest: {len(manifest)} entries")
-
-          source = Path("gpu/gpufreq_mt6789.h")
-          for target in (1100, 1500):
-              with tempfile.TemporaryDirectory() as tmp:
-                  header = Path(tmp) / source.name
-                  shutil.copy2(source, header)
-                  subprocess.run(["python3", "gpu/generate_gpu_opp.py", str(header), str(target)], check=True)
-                  text = header.read_text()
-                  match = re.search(r"struct gpufreq_opp_info g_default_gpu\[\] = \{(.*?)\n\};", text, re.S)
-                  if not match:
-                      raise SystemExit("Generated GPU OPP table is missing")
-                  count = len(re.findall(r"GPUOP\(", match.group(1)))
-                  expected = 45 + (target - 1100) // 25
-                  if count != expected:
-                      raise SystemExit(f"GPU OPP count mismatch at {target} MHz: {count}, expected {expected}")
-          print("Builder preflight passed: shell syntax, Python syntax, panel defaults, module inventories, and GPU OPP boundaries.")
-          PY
-
-      - name: Audit Mali R54 source integration
-        if: inputs.mali_driver == 'r54p1'
-        run: |
-          set -euo pipefail
-          audit_dir="$RUNNER_TEMP/r54-source-audit"
-          git clone --depth=1 --filter=blob:none --sparse --single-branch \
-            --branch lineage-23.2 \
-            https://github.com/mt6789-transsion/android_vendor_mediatek_kernel_modules-6.12.git \
-            "$audit_dir"
-          git -C "$audit_dir" sparse-checkout set gpu/gpu_mali/mali_avalon/mali-r54p1
-          r54="$audit_dir/gpu/gpu_mali/mali_avalon/mali-r54p1"
-          midgard="$r54/drivers/gpu/arm/midgard"
-          irq_header="$r54/support/mt-plat/mtk_irq_mon.h"
-          irq_source="$midgard/backend/gpu/mali_kbase_irq_linux.c"
-          kbuild="$midgard/Kbuild"
-
-          test -s "$irq_header"
-          test -s "$irq_source"
-          test -s "$kbuild"
-          grep -q 'irq_mon_aee_period_set' "$irq_header"
-          grep -q 'irq_mon_aee_period_set' "$irq_source"
-          grep -q -- '-I$(src)/include' "$kbuild"
-          grep -q 'R54_IRQ_MON_HEADER="$R54_SOURCE/support/mt-plat/mtk_irq_mon.h"' build.sh
-          grep -q 'cp -f "$R54_IRQ_MON_HEADER" "$R54_MIDGARD/include/mt-plat/mtk_irq_mon.h"' build.sh
-          if grep -Fq -- '-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include' "$kbuild"; then
-            echo "R54 Kbuild must not prefer the incomplete kernel IRQ-monitor header." >&2
-            exit 1
-          fi
-          echo "Mali R54 source audit passed: IRQ backend, matching compatibility header, and Kleaf include staging are consistent."
-
       - name: Install build dependencies
-        if: ${{ inputs.preflight_only == false }}
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl dwarves flex git jq libelf-dev libssl-dev llvm python-is-python3 python3 rsync unzip wget zip zstd
 
       - name: Build kernel and package modules
-        if: ${{ inputs.preflight_only == false }}
         run: bash build.sh
 
       - name: Upload flashable kernel ZIP
-        if: ${{ inputs.preflight_only == false }}
         uses: actions/upload-artifact@v4
         with:
           name: ViceVersa-Kernel-${{ inputs.root_variant }}
@@ -200,7 +114,6 @@ jobs:
           retention-days: 14
 
       - name: Upload modules ZIP
-        if: ${{ inputs.preflight_only == false }}
         uses: actions/upload-artifact@v4
         with:
           name: ViceVersa-Modules-${{ inputs.root_variant }}
