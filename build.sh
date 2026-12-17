@@ -283,14 +283,24 @@ fi
 
 # Build the device-specific Kleaf target already defined by Asmodeus.
 # Do not modify the generic GKI kernel_aarch64 target or its BUILD.bazel.
-python3 - "$KERNEL_DIR/BUILD.bazel" "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" <<'PY'
+python3 - "$KERNEL_DIR/BUILD.bazel" "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" "$ROOT_DIR/config/rock_612_module_outs.txt" <<'PY'
 import pathlib
 import sys
 
-build = pathlib.Path(sys.argv[1]).read_text()
+build_path = pathlib.Path(sys.argv[1])
 fragment = pathlib.Path(sys.argv[2])
+manifest = pathlib.Path(sys.argv[3])
+build = build_path.read_text()
 if not fragment.is_file() or not fragment.stat().st_size:
     raise SystemExit("Asmodeus MT6789 rock_612.fragment is missing")
+if not manifest.is_file() or not manifest.stat().st_size:
+    raise SystemExit("Rock 6.12 module output manifest is missing")
+modules = sorted({
+    line.strip() for line in manifest.read_text().splitlines()
+    if line.strip() and not line.lstrip().startswith("#")
+})
+if len(modules) < 100 or any(not item.endswith(".ko") or item.startswith("/") or ".." in item.split("/") for item in modules):
+    raise SystemExit(f"Invalid or incomplete Rock module output manifest: {len(modules)} entries")
 start = build.find('kernel_build(\n    name = "rock",')
 if start < 0:
     raise SystemExit('Asmodeus BUILD.bazel has no device kernel_build(name = "rock") target')
@@ -306,8 +316,17 @@ for required in (
 ):
     if required not in target:
         raise SystemExit(f"Asmodeus rock target is missing expected setting: {required}")
+if "module_outs = [" in target:
+    raise SystemExit("Unexpected existing module_outs in Asmodeus rock target; review before replacing")
+entries = "    module_outs = [\\n" + "".join(f"        {item!r},\\n" for item in modules) + "    ],\\n"
+anchor = "    strip_modules = True,"
+if target.count(anchor) != 1:
+    raise SystemExit("Cannot uniquely locate rock target strip_modules setting")
+target = target.replace(anchor, entries + anchor)
+build_path.write_text(build[:start] + target + build[end:])
 if 'name = "rock_dist"' not in build:
     raise SystemExit('Asmodeus BUILD.bazel has no rock_dist packaging target')
+print(f"Registered {len(modules)} in-tree MT6789 module outputs on //common:rock")
 PY
 
 for file in build.config.common build.config.aarch64; do
