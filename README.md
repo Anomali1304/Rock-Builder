@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Anomali1304/Rock-Builder/actions/workflows/build.yml"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAnomali1304%2FRock-Builder%2Fstatus%2Fstatus.json&cacheSeconds=60" alt="Build status"></a>
+  <a href="https://github.com/Anomali1304/Rock-Builder/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Anomali1304/Rock-Builder/build.yml?branch=6.12&label=Build" alt="Build status"></a>
   <img src="https://img.shields.io/badge/Device-POCO%20M5-0C8CE9" alt="POCO M5">
   <img src="https://img.shields.io/badge/Android-16-3DDC84?logo=android&logoColor=white" alt="Android 16">
   <img src="https://img.shields.io/badge/Linux-6.12-557C94?logo=linux&logoColor=white" alt="Linux 6.12">
