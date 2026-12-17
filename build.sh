@@ -113,98 +113,6 @@ setup_root_variant() {
     log "Root integration completed: $ROOT_VARIANT"
 }
 
-extract_clang_archive() {
-    local archive="$1" destination="$2"
-    case "$archive" in
-        *.tar.zst|*.zst) tar --zstd -xf "$archive" -C "$destination" ;;
-        *.tar.xz|*.xz) tar -xJf "$archive" -C "$destination" ;;
-        *) tar -xf "$archive" -C "$destination" ;;
-    esac
-}
-
-setup_clang_vendor() {
-    local clang_dir="" asset_url="" release_json="" tmp_dir="" archive_name="" clang_bin_dir="" clang_lib_dir="" configured_bin=""
-    case "$CLANG_VENDOR" in
-        GKI)
-            log "Using the compiler supplied by Android GKI."
-            configured_bin="$(sed -n 's/^CLANG_PREBUILT_BIN=//p' "$KERNEL_DIR/build.config.common" | head -1 | tr -d '"')"
-            [[ -n "$configured_bin" ]] || die "CLANG_PREBUILT_BIN missing from build.config.common"
-            if [[ "$configured_bin" = /* ]]; then
-                clang_bin_dir="$configured_bin"
-            else
-                clang_bin_dir="$WORKSPACE/$configured_bin"
-            fi
-            ;;
-        ZyC)
-            log "Resolving latest ZyCromerZ/Clang release"
-            if release_json="$(curl -fsSL --retry 3 --retry-delay 2 -H 'Accept: application/vnd.github+json' -H 'User-Agent: Rock-Builder' https://api.github.com/repos/ZyCromerZ/Clang/releases/latest)"; then
-                asset_url="$(printf '%s' "$release_json" | jq -r '(.assets // [])[]?.browser_download_url // empty' | grep -E 'Clang-.*\.(tar\.gz|tar\.zst|tar\.xz)' | sort -V | tail -1 || true)"
-            fi
-            if [[ -z "$asset_url" ]]; then
-                asset_url="$(curl -fsSL --retry 3 --retry-delay 2 -H 'User-Agent: Rock-Builder' https://github.com/ZyCromerZ/Clang/releases/latest | grep -oE 'https://github\.com/ZyCromerZ/Clang/releases/download/[^"< ]+/Clang-[^"< ]+\.(tar\.gz|tar\.zst|tar\.xz)' | head -1 || true)"
-            fi
-            if [[ -z "$asset_url" ]]; then
-                asset_url="https://github.com/ZyCromerZ/Clang/releases/download/23.0.0git-20260130-release/Clang-23.0.0git-20260130.tar.gz"
-                log "Using pinned ZyC Clang fallback"
-            fi
-            clang_dir="$WORKSPACE/clang-zyc"
-            ;;
-        Custom)
-            [[ -n "$CLANG_CUSTOM_URL" ]] || die "CLANG_CUSTOM_URL is required when CLANG_VENDOR=Custom"
-            asset_url="$CLANG_CUSTOM_URL"
-            clang_dir="$WORKSPACE/clang-custom"
-            ;;
-        *)
-            die "Unknown CLANG_VENDOR: $CLANG_VENDOR"
-            ;;
-    esac
-
-    if [[ "$CLANG_VENDOR" != "GKI" ]]; then
-        tmp_dir="$(mktemp -d)"
-        archive_name="$(basename "$asset_url" | sed 's/[?].*$//')"
-        [[ -n "$archive_name" ]] || archive_name="clang.tar"
-        rm -rf "$clang_dir"
-        mkdir -p "$clang_dir"
-        log "Downloading Clang archive: $asset_url"
-        wget -q --show-progress "$asset_url" -O "$tmp_dir/$archive_name" || die "Clang download failed"
-        case "$archive_name" in
-            *.tar.zst|*.zst) tar --zstd -xf "$tmp_dir/$archive_name" -C "$clang_dir" ;;
-            *.tar.xz|*.xz) tar -xJf "$tmp_dir/$archive_name" -C "$clang_dir" ;;
-            *) tar -xf "$tmp_dir/$archive_name" -C "$clang_dir" ;;
-        esac
-        rm -rf "$tmp_dir"
-        [[ -x "$clang_dir/bin/clang" ]] || die "Clang archive must contain bin/clang at its root"
-        python3 - "$KERNEL_DIR/build.config.common" "$clang_dir" "$WORKSPACE" <<'PY'
-import pathlib
-import sys
-
-config = pathlib.Path(sys.argv[1])
-clang = pathlib.Path(sys.argv[2])
-workspace = pathlib.Path(sys.argv[3])
-relative = clang.relative_to(workspace)
-lines = config.read_text().splitlines()
-matches = [i for i, line in enumerate(lines) if line.startswith("CLANG_PREBUILT_BIN=")]
-if len(matches) != 1:
-    raise SystemExit(f"Expected one CLANG_PREBUILT_BIN entry, found {len(matches)}")
-lines[matches[0]] = f"CLANG_PREBUILT_BIN={relative}/bin"
-config.write_text("\n".join(lines) + "\n")
-PY
-        clang_bin_dir="$clang_dir/bin"
-    fi
-
-    [[ -x "$clang_bin_dir/clang" ]] || die "Selected Clang not found: $clang_bin_dir/clang"
-    clang_lib_dir="$(dirname "$clang_bin_dir")/lib"
-    export PATH="$clang_bin_dir:$PATH"
-    if [[ -d "$clang_lib_dir" ]]; then
-        export LD_LIBRARY_PATH="$clang_lib_dir:$LD_LIBRARY_PATH"
-    fi
-    export CLANG_BIN="$clang_bin_dir/clang"
-    export KBUILD_COMPILER_STRING="$("$CLANG_BIN" --version | sed -n '1p')"
-    log "Compiler: $KBUILD_COMPILER_STRING"
-    log "Compiler path: $CLANG_BIN"
-}
-
-
 KERNEL_SOURCE="${KERNEL_SOURCE:-Asmodeus7999}"
 case "$KERNEL_SOURCE" in
     Asmodeus7999)
@@ -234,8 +142,6 @@ KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION:--AlterEgo}"
 # Remove a trailing plus marker from the displayed release.
 KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION%+}"
 CLONE_EXTERNAL="${CLONE_EXTERNAL_MODULES:-false}"
-CLANG_VENDOR="${CLANG_VENDOR:-GKI}"
-CLANG_CUSTOM_URL="${CLANG_CUSTOM_URL:-}"
 LTO_MODE="${LTO_MODE:-thin}"
 case "${LTO_MODE,,}" in
     thin|full) LTO_MODE="${LTO_MODE,,}" ;;
@@ -307,6 +213,22 @@ done
 log "Replacing GKI common source with selected Rock kernel"
 rm -rf "$KERNEL_DIR"
 git clone --depth=1 --single-branch --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "$KERNEL_DIR"
+git -C "$KERNEL_DIR" checkout --quiet "$KERNEL_BRANCH"
+SOURCE_COMMIT="$(git -C "$KERNEL_DIR" rev-parse --short=12 HEAD)"
+SOURCE_VERSION="$(sed -n 's/^PATCHLEVEL = //p' "$KERNEL_DIR/Makefile" | head -1)"
+[[ "$SOURCE_VERSION" == "12" ]] || die "Selected source is not Linux 6.12 (PATCHLEVEL=$SOURCE_VERSION)"
+python3 - "$KERNEL_DIR/BUILD.bazel" "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" <<'PY'
+import pathlib
+import sys
+
+build = pathlib.Path(sys.argv[1]).read_text()
+fragment = pathlib.Path(sys.argv[2]).read_text()
+if 'name = "kernel_aarch64"' not in build or 'name = "kernel_dist"' not in build:
+    raise SystemExit("Selected source does not expose the expected Kleaf arm64 kernel/dist targets")
+if 'CONFIG_ARCH_MEDIATEK=y' not in fragment:
+    raise SystemExit("Selected Rock fragment is missing CONFIG_ARCH_MEDIATEK=y")
+PY
+log "Validated Asmodeus Linux 6.12 source commit $SOURCE_COMMIT"
 
 GPU_HEADER_SOURCE="$ROOT_DIR/gpu/gpufreq_mt6789.h"
 GPU_HEADER_TARGET="$KERNEL_DIR/drivers/gpu/mediatek/gpufreq/v2/include/gpufreq_mt6789.h"
