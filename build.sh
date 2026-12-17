@@ -414,7 +414,7 @@ import sys
 path = pathlib.Path(sys.argv[1])
 source = path.read_text()
 replacements = (
-    ("int\\n\\t\\tgroup_id, int order, bool alloc)", "unsigned int\\n\\t\\tgroup_id, int order, bool alloc)"),
+    ("int\n\t\tgroup_id, int order, bool alloc)", "unsigned int\n\t\tgroup_id, int order, bool alloc)"),
     ("mgm_dev, int group_id,", "mgm_dev, unsigned int group_id,"),
     ("mgm_dev, int const group_id,", "mgm_dev, unsigned int const group_id,"),
 )
