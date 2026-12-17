@@ -388,15 +388,25 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     R54_SOURCE="$R54_IMPORT_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1"
     R54_TARGET="$MODULES_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1"
     R32_BASE="$MODULES_DIR/gpu/gpu_mali/mali_valhall/mali-r32p1/drivers/base/arm"
+    R32_MIDGARD="$MODULES_DIR/gpu/gpu_mali/mali_valhall/mali-r32p1/drivers/gpu/arm/midgard"
+    R54_MIDGARD="$R54_TARGET/drivers/gpu/arm/midgard"
+    R32_PMA_HEADER="$R32_MIDGARD/include/linux/protected_memory_allocator.h"
     [[ -s "$R54_SOURCE/drivers/gpu/arm/midgard/Kbuild" ]] || die "Transsion r54p1 Kbuild missing"
     [[ -d "$R32_BASE/memory_group_manager" && -d "$R32_BASE/protected_memory_allocator" ]] || \
         die "Asmodeus r32p1 MGM/PMA companion sources missing"
+    [[ -s "$R32_PMA_HEADER" ]] || die "Asmodeus r32p1 protected_memory_allocator.h missing"
     mkdir -p "$(dirname "$R54_TARGET")"
     cp -a "$R54_SOURCE" "$R54_TARGET"
     # The MTK module recipe builds these companion modules from the selected DDK directory.
     mkdir -p "$R54_TARGET/drivers/base/arm"
     cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
     cp -a "$R32_BASE/protected_memory_allocator" "$R54_TARGET/drivers/base/arm/"
+    # MGM/PMA sources are imported from R32, so their matching public headers
+    # must be present in the R54 DDK include tree and exposed to Kleaf's headers filegroup.
+    mkdir -p "$R54_MIDGARD/include/linux"
+    cp -f "$R32_PMA_HEADER" "$R54_MIDGARD/include/linux/protected_memory_allocator.h"
+    [[ -s "$R54_MIDGARD/include/linux/protected_memory_allocator.h" ]] || \
+        die "R54 protected-memory allocator header was not staged"
 
     python3 - "$MODULES_DIR/gpu/Makefile" "$R54_TARGET/drivers/gpu/arm/midgard/Kbuild" "$KERNEL_DIR/build.config.rock.kleaf" <<'PY'
 import pathlib
