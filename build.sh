@@ -399,6 +399,21 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     [[ -s "$R32_PMA_HEADER" ]] || die "Asmodeus r32p1 protected_memory_allocator.h missing"
     mkdir -p "$(dirname "$R54_TARGET")"
     cp -a "$R54_SOURCE" "$R54_TARGET"
+    # The Transsion R54 DDK calls irq_mon_aee_period_set(), but the
+    # MT6789 kernel's mtk_irq_mon.h does not declare or implement that API.
+    # It is optional IRQ-monitor tuning, not part of IRQ registration.
+    python3 - "$R54_TARGET/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_irq_linux.c" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+call = '\\t\\tirq_mon_aee_period_set(kbdev->irqs[i].irq, MALI_IRQ_PERIOD_BURST);\\n'
+if source.count(call) != 1:
+    raise SystemExit('Expected exactly one unsupported irq_mon_aee_period_set() call in R54 IRQ source')
+path.write_text(source.replace(call, ''))
+print('Removed unsupported Transsion IRQ-monitor period hook for MT6789.')
+PY
     # The MTK module recipe builds these companion modules from the selected DDK directory.
     mkdir -p "$R54_TARGET/drivers/base/arm"
     cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
