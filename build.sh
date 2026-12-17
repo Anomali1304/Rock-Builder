@@ -351,7 +351,7 @@ if [[ "$PANEL_PATCH" == true ]]; then
 fi
 
 [[ -s "$KERNEL_DIR/build.config.rock" ]] || die "build.config.rock not found in kernel source"
-[[ -s "$WORKSPACE/build/build.sh" ]] || die "GKI build/build.sh not found in workspace"
+[[ -s "$WORKSPACE/build/kernel/build.sh" ]] || die "GKI build/kernel/build.sh not found in workspace"
 
 for file in build.config.common build.config.aarch64; do
     [[ -s "$WORKSPACE/$file" ]] || die "Saved GKI config missing: $file"
@@ -544,7 +544,7 @@ export KBUILD_BUILD_VERSION="1"
 export KCFLAGS="${KCFLAGS:+$KCFLAGS }-Wno-unused-command-line-argument"
 
 log "Compiling kernel and configured modules with $CLANG_VENDOR Clang (LTO=$LTO_MODE)"
-LTO="$LTO_MODE" BUILD_CONFIG=common/build.config.rock OUT_DIR="$OUT_DIR" bash build/build.sh 2>&1 | tee "$WORKSPACE/build.log"
+LTO="$LTO_MODE" BUILD_CONFIG=common/build.config.rock OUT_DIR="$OUT_DIR" bash build/kernel/build.sh 2>&1 | tee "$WORKSPACE/build.log"
 
 IMAGE="$(find "$OUT_DIR" "$KERNEL_DIR" -type f -name Image.gz -not -path '*/obj/*' -print -quit)"
 [[ -n "$IMAGE" && -s "$IMAGE" ]] || die "Image.gz was not produced. Refusing to package an uncompressed Image."
