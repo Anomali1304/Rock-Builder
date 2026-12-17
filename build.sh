@@ -444,7 +444,9 @@ for old, new in (
 import re
 if re.search(r"(?<!unsigned )\bint(?: const)? group_id\b", source):
     raise SystemExit("Signed MGM group_id parameter remains after compatibility patch")
-if source.count("unsigned int group_id") != 3 or source.count("unsigned int const group_id") != 2:
+if len(re.findall(r"\bunsigned\s+int\s+group_id\b", source)) != 3 or len(
+    re.findall(r"\bunsigned\s+int\s+const\s+group_id\b", source)
+) != 2:
     raise SystemExit("MGM unsigned group_id signature verification failed")
 if "WARN_ON(group_id < 0)" in source:
     raise SystemExit("Invalid negative check remains for unsigned MGM group_id")
