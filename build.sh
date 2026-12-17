@@ -288,7 +288,8 @@ repo init --no-repo-verify \
     -u https://android.googlesource.com/kernel/manifest \
     -b "$GKI_MANIFEST_BRANCH" \
     --repo-rev=main \
-    --depth=1
+    --depth=1 \
+    --groups=default,ddk,ddk-external
 repo sync -c -j"$(nproc)" --no-tags --no-clone-bundle --force-sync
 
 for file in build.config.common build.config.aarch64; do
