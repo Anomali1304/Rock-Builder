@@ -145,6 +145,36 @@ jobs:
           print("Builder preflight passed: shell syntax, Python syntax, panel defaults, module inventories, and GPU OPP boundaries.")
           PY
 
+      - name: Audit Mali R54 source integration
+        if: inputs.mali_driver == 'r54p1'
+        run: |
+          set -euo pipefail
+          audit_dir="$RUNNER_TEMP/r54-source-audit"
+          git clone --depth=1 --filter=blob:none --sparse --single-branch \
+            --branch lineage-23.2 \
+            https://github.com/mt6789-transsion/android_vendor_mediatek_kernel_modules-6.12.git \
+            "$audit_dir"
+          git -C "$audit_dir" sparse-checkout set gpu/gpu_mali/mali_avalon/mali-r54p1
+          r54="$audit_dir/gpu/gpu_mali/mali_avalon/mali-r54p1"
+          midgard="$r54/drivers/gpu/arm/midgard"
+          irq_header="$r54/support/mt-plat/mtk_irq_mon.h"
+          irq_source="$midgard/backend/gpu/mali_kbase_irq_linux.c"
+          kbuild="$midgard/Kbuild"
+
+          test -s "$irq_header"
+          test -s "$irq_source"
+          test -s "$kbuild"
+          grep -q 'irq_mon_aee_period_set' "$irq_header"
+          grep -q 'irq_mon_aee_period_set' "$irq_source"
+          grep -q -- '-I$(src)/include' "$kbuild"
+          grep -q 'R54_IRQ_MON_HEADER="$R54_SOURCE/support/mt-plat/mtk_irq_mon.h"' build.sh
+          grep -q 'cp -f "$R54_IRQ_MON_HEADER" "$R54_MIDGARD/include/mt-plat/mtk_irq_mon.h"' build.sh
+          if grep -Fq -- '-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include' "$kbuild"; then
+            echo "R54 Kbuild must not prefer the incomplete kernel IRQ-monitor header." >&2
+            exit 1
+          fi
+          echo "Mali R54 source audit passed: IRQ backend, matching compatibility header, and Kleaf include staging are consistent."
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
