@@ -12,7 +12,7 @@ on:
           - r54p1
         default: r54p1
       kernel_name:
-        description: Single name used for kernel identity, ZIPs, and artifacts
+        description: 1-32 safe characters. One name for kernel identity, ZIPs, and artifacts
         required: true
         type: string
         default: ViceVersa
