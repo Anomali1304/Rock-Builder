@@ -442,7 +442,7 @@ for old, new in (
     source = source.replace(old, new)
 
 import re
-if re.search(r"(?<!unsigned )\\bint(?: const)? group_id\\b", source):
+if re.search(r"(?<!unsigned )\bint(?: const)? group_id\b", source):
     raise SystemExit("Signed MGM group_id parameter remains after compatibility patch")
 if source.count("unsigned int group_id") != 3 or source.count("unsigned int const group_id") != 2:
     raise SystemExit("MGM unsigned group_id signature verification failed")
