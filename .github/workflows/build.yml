@@ -1,4 +1,5 @@
 name: ViceVersa Kernel Builder
+run-name: ViceVersa Kernel Builder
 
 on:
   workflow_dispatch:
