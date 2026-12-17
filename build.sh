@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORK_DIR="${RUNNER_TEMP:-/tmp}/rock-kernel-build"
+WORK_DIR="${RUNNER_TEMP:-/tmp}/viceversa-kernel-build"
 WORKSPACE="$WORK_DIR/workspace"
 KERNEL_DIR="$WORKSPACE/common"
 OUT_DIR="$WORKSPACE/out"
@@ -15,7 +15,7 @@ EXTERNAL_MODULES_BRANCH="6.12"
 ANYKERNEL_REPO="https://github.com/Anomali1304/AnyKernel3.git"
 ANYKERNEL_BRANCH="rock"
 
-log() { printf '[ROCK] %s\n' "$*"; }
+log() { printf '[VICEVERSA] %s\n' "$*"; }
 die() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 trap 'status=$?; printf "[ERROR] Failed at line %s (exit %s)\n" "$LINENO" "$status" >&2; exit "$status"' ERR
 
@@ -111,14 +111,8 @@ setup_root_variant() {
     log "Root integration completed: $ROOT_VARIANT"
 }
 
-KERNEL_SOURCE="${KERNEL_SOURCE:-Asmodeus7999}"
-case "$KERNEL_SOURCE" in
-    Asmodeus7999)
-        KERNEL_REPO="https://github.com/Asmodeus7999/android_kernel_xiaomi_rock.git"
-        KERNEL_BRANCH="6.12"
-        ;;
-    *) die "Unsupported kernel source: $KERNEL_SOURCE (this builder targets Asmodeus Linux 6.12)" ;;
-esac
+KERNEL_REPO="https://github.com/Asmodeus7999/android_kernel_xiaomi_rock.git"
+KERNEL_BRANCH="6.12"
 
 MODULE_SELECTION="${MODULES:-}"
 MALI_DRIVER="${MALI_DRIVER:-r54p1}"
@@ -127,15 +121,11 @@ case "$MALI_DRIVER" in
     *) die "Unknown MALI_DRIVER: $MALI_DRIVER (expected r32p1 or r54p1)" ;;
 esac
 if [[ "$MALI_DRIVER" == "r54p1" ]]; then
-    [[ "$KERNEL_SOURCE" == "Asmodeus7999" ]] || \
-        die "Mali r54p1 is supported only with the Asmodeus7999 6.12 kernel source"
     # r54p1 is imported into the Asmodeus 6.12 external-module tree below.
     CLONE_EXTERNAL_MODULES=true
 fi
 ROOT_VARIANT="${ROOT_VARIANT:-VANILLA}"
-KERNEL_NAME="${KERNEL_NAME:-ViceVersa}"
-[[ "$KERNEL_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$ ]] || \
-    die "Invalid KERNEL_NAME: use 1-32 characters (letters, digits, dot, underscore, hyphen), starting with a letter or digit"
+KERNEL_NAME="ViceVersa"
 ZIP_PREFIX="$KERNEL_NAME"
 KERNEL_LOCALVERSION="-$KERNEL_NAME"
 CLONE_EXTERNAL="${CLONE_EXTERNAL_MODULES:-false}"
@@ -370,8 +360,6 @@ config += (
 fragment.write_text(config)
 PY
 if [[ "$CLONE_EXTERNAL" == "true" ]]; then
-    [[ "$KERNEL_SOURCE" == "Asmodeus7999" ]] || \
-        die "External MTK modules branch 6.12 is only supported with Asmodeus7999; disable clone_external_modules for other kernel sources"
     log "Cloning Asmodeus MTK modules branch $EXTERNAL_MODULES_BRANCH"
     mkdir -p "$(dirname "$MODULES_DIR")"
     git clone --depth=1 --single-branch --branch "$EXTERNAL_MODULES_BRANCH" \
