@@ -391,42 +391,31 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     R32_MIDGARD="$MODULES_DIR/gpu/gpu_mali/mali_valhall/mali-r32p1/drivers/gpu/arm/midgard"
     R54_MIDGARD="$R54_TARGET/drivers/gpu/arm/midgard"
     R32_PMA_HEADER="$R32_MIDGARD/include/linux/protected_memory_allocator.h"
-    MTK_IRQ_MON_HEADER="$KERNEL_DIR/drivers/misc/mediatek/include/mt-plat/mtk_irq_mon.h"
+    R54_IRQ_MON_HEADER="$R54_SOURCE/support/mt-plat/mtk_irq_mon.h"
     [[ -s "$R54_SOURCE/drivers/gpu/arm/midgard/Kbuild" ]] || die "Transsion r54p1 Kbuild missing"
-    [[ -s "$MTK_IRQ_MON_HEADER" ]] || die "MTK IRQ monitor header missing: $MTK_IRQ_MON_HEADER"
+    [[ -s "$R54_IRQ_MON_HEADER" ]] || die "R54 IRQ monitor compatibility header missing: $R54_IRQ_MON_HEADER"
     [[ -d "$R32_BASE/memory_group_manager" && -d "$R32_BASE/protected_memory_allocator" ]] || \
         die "Asmodeus r32p1 MGM/PMA companion sources missing"
     [[ -s "$R32_PMA_HEADER" ]] || die "Asmodeus r32p1 protected_memory_allocator.h missing"
     mkdir -p "$(dirname "$R54_TARGET")"
     cp -a "$R54_SOURCE" "$R54_TARGET"
-    # The Transsion R54 DDK calls irq_mon_aee_period_set(), but the
-    # MT6789 kernel's mtk_irq_mon.h does not declare or implement that API.
-    # It is optional IRQ-monitor tuning, not part of IRQ registration.
-    python3 - "$R54_TARGET/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_irq_linux.c" <<'PY'
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-source = path.read_text()
-import re
-
-pattern = r'(?m)^\\s*irq_mon_aee_period_set\\(kbdev->irqs\\[i\\]\\.irq, MALI_IRQ_PERIOD_BURST\\);\\s*\\n'
-updated, count = re.subn(pattern, '', source)
-if count != 1:
-    raise SystemExit(f'Expected exactly one unsupported irq_mon_aee_period_set() call in R54 IRQ source, found {count}')
-path.write_text(updated)
-print('Removed unsupported Transsion IRQ-monitor period hook for MT6789.')
-PY
     # The MTK module recipe builds these companion modules from the selected DDK directory.
     mkdir -p "$R54_TARGET/drivers/base/arm"
     cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
     cp -a "$R32_BASE/protected_memory_allocator" "$R54_TARGET/drivers/base/arm/"
     # MGM/PMA sources are imported from R32, so their matching public headers
     # must be present in the R54 DDK include tree and exposed to Kleaf's headers filegroup.
-    mkdir -p "$R54_MIDGARD/include/linux"
+    mkdir -p "$R54_MIDGARD/include/linux" "$R54_MIDGARD/include/mt-plat"
     cp -f "$R32_PMA_HEADER" "$R54_MIDGARD/include/linux/protected_memory_allocator.h"
+    # Stage the matching R54 IRQ-monitor API shim. The kernel-tree header
+    # lacks irq_mon_aee_period_set(), which the R54 IRQ backend requires.
+    cp -f "$R54_IRQ_MON_HEADER" "$R54_MIDGARD/include/mt-plat/mtk_irq_mon.h"
+    grep -q 'irq_mon_aee_period_set' "$R54_MIDGARD/include/mt-plat/mtk_irq_mon.h" || \
+        die "R54 IRQ monitor compatibility header lacks irq_mon_aee_period_set()"
     [[ -s "$R54_MIDGARD/include/linux/protected_memory_allocator.h" ]] || \
         die "R54 protected-memory allocator header was not staged"
+    [[ -s "$R54_MIDGARD/include/mt-plat/mtk_irq_mon.h" ]] || \
+        die "R54 IRQ monitor compatibility header was not staged"
 
     python3 - "$MODULES_DIR/gpu/Makefile" "$R54_TARGET/drivers/gpu/arm/midgard/Kbuild" "$KERNEL_DIR/build.config.rock.kleaf" <<'PY'
 import pathlib
@@ -450,9 +439,8 @@ old_v2 = '-I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2_legacy/includ
 if s.count(old_v2) != 1:
     raise SystemExit('Expected one gpufreq v2_legacy include path in r54p1 Kbuild')
 s = s.replace(old_v2, '-I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2/include')
-irq_include = '-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include'
-if irq_include not in s:
-    s += '\nccflags-y += ' + irq_include + '\n'
+if '-I$(src)/include' not in s:
+    raise SystemExit('R54 Kbuild does not expose its staged compatibility headers')
 kbuild.write_text(s)
 
 s = build_config.read_text()
