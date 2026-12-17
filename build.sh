@@ -391,7 +391,9 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     R32_MIDGARD="$MODULES_DIR/gpu/gpu_mali/mali_valhall/mali-r32p1/drivers/gpu/arm/midgard"
     R54_MIDGARD="$R54_TARGET/drivers/gpu/arm/midgard"
     R32_PMA_HEADER="$R32_MIDGARD/include/linux/protected_memory_allocator.h"
+    MTK_IRQ_MON_HEADER="$KERNEL_DIR/drivers/misc/mediatek/include/mt-plat/mtk_irq_mon.h"
     [[ -s "$R54_SOURCE/drivers/gpu/arm/midgard/Kbuild" ]] || die "Transsion r54p1 Kbuild missing"
+    [[ -s "$MTK_IRQ_MON_HEADER" ]] || die "MTK IRQ monitor header missing: $MTK_IRQ_MON_HEADER"
     [[ -d "$R32_BASE/memory_group_manager" && -d "$R32_BASE/protected_memory_allocator" ]] || \
         die "Asmodeus r32p1 MGM/PMA companion sources missing"
     [[ -s "$R32_PMA_HEADER" ]] || die "Asmodeus r32p1 protected_memory_allocator.h missing"
@@ -430,6 +432,9 @@ old_v2 = '-I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2_legacy/includ
 if s.count(old_v2) != 1:
     raise SystemExit('Expected one gpufreq v2_legacy include path in r54p1 Kbuild')
 s = s.replace(old_v2, '-I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2/include')
+irq_include = '-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include'
+if irq_include not in s:
+    s += '\\nccflags-y += ' + irq_include + '\\n'
 kbuild.write_text(s)
 
 s = build_config.read_text()
