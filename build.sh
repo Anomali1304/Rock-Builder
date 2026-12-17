@@ -398,7 +398,11 @@ for file in build.config.common build.config.aarch64; do
     cp -f "$WORKSPACE/$file" "$KERNEL_DIR/$file"
 done
 
-setup_clang_vendor
+# Android 16 Kleaf owns the hermetic Clang toolchain. Do not download or
+# rewrite legacy CLANG_PREBUILT_BIN settings from build.config.common.
+KBUILD_COMPILER_STRING="Clang (Android Kleaf hermetic toolchain)"
+export KBUILD_COMPILER_STRING
+log "Using the compiler pinned by the Android 16 Kleaf toolchain"
 setup_root_variant
 
 log "Applying kernel identity and localversion"
