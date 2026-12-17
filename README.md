@@ -36,13 +36,14 @@ This repository builds and packages kernel images and selected kernel modules. A
 5. Start the workflow.
 6. Download the Kernel and Modules artifacts after the run completes.
 
-The workflow is manually triggered. A normal push does not start a build.
+The workflow is manually triggered. A normal push does not start a build. The kernel source is fixed to [Asmodeus7999/android_kernel_xiaomi_rock](https://github.com/Asmodeus7999/android_kernel_xiaomi_rock/tree/6.12), branch `6.12`. The workflow does not expose a redundant source selector.
 
 ## Workflow inputs
 
+The kernel source and target device are fixed by this builder. Only the build configuration options below are exposed in GitHub Actions.
+
 | Input | Default | Description |
 |---|---|---|
-| Kernel source | Asmodeus7999 | Uses [android_kernel_xiaomi_rock](https://github.com/Asmodeus7999/android_kernel_xiaomi_rock/tree/6.12), branch `6.12`. This is the only configured kernel source. |
 | Mali driver | `r54p1` | Selects `r32p1` or experimental `r54p1`. |
 | Kernel name | `ViceVersa` | One naming value controls the kernel release suffix, AnyKernel installer label, ZIP prefixes, and artifact names. |
 | LTO | Thin | Selects Thin or Full LTO. |
