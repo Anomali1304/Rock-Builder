@@ -341,53 +341,31 @@ done
 
 # Android 16 Kleaf owns the hermetic Clang toolchain. Do not download or
 # rewrite legacy CLANG_PREBUILT_BIN settings from build.config.common.
-KBUILD_COMPILER_STRING="Clang (Android Kleaf hermetic toolchain)"
-export KBUILD_COMPILER_STRING
-log "Using the compiler pinned by the Android 16 Kleaf toolchain"
+log "Using the default kernel build identity and Android Kleaf compiler"
 setup_root_variant
 
 log "Applying kernel identity and localversion"
-python3 - "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" "$KERNEL_DIR/init/version.c" "$KERNEL_LOCALVERSION" "$KBUILD_COMPILER_STRING" "$KERNEL_NAME" <<'PY'
+python3 - "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" "$KERNEL_LOCALVERSION" <<'PY'
 import json
 import pathlib
 import re
 import sys
 
 fragment = pathlib.Path(sys.argv[1])
-version_file = pathlib.Path(sys.argv[2])
-localversion, compiler, display_name = sys.argv[3:6]
+localversion = sys.argv[2]
 
 config = fragment.read_text()
-config = re.sub(r"(?m)^CONFIG_LOCALVERSION=.*\n?", "", config)
-config = re.sub(r"(?m)^# CONFIG_LOCALVERSION_AUTO is not set\n?", "", config)
-config = re.sub(r"(?m)^CONFIG_LOCALVERSION_AUTO=.*\n?", "", config)
-config = re.sub(r"(?m)^# CONFIG_MODULE_SCMVERSION is not set\n?", "", config)
-config = re.sub(r"(?m)^CONFIG_MODULE_SCMVERSION=.*\n?", "", config)
-config = re.sub(r"(?m)^# CONFIG_SND_VERBOSE_PROCFS is not set\n?", "", config)
-config = re.sub(r"(?m)^CONFIG_SND_VERBOSE_PROCFS=.*\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_LOCALVERSION=.*\\n?", "", config)
+config = re.sub(r"(?m)^# CONFIG_LOCALVERSION_AUTO is not set\\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_LOCALVERSION_AUTO=.*\\n?", "", config)
+config = re.sub(r"(?m)^# CONFIG_MODULE_SCMVERSION is not set\\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_MODULE_SCMVERSION=.*\\n?", "", config)
 config += (
-    f"\nCONFIG_LOCALVERSION={json.dumps(localversion)}"
-    "\nCONFIG_LOCALVERSION_AUTO=y"
-    "\nCONFIG_MODULE_SCMVERSION=y"
-    "\n# CONFIG_SND_VERBOSE_PROCFS is not set\n"
+    f"\\nCONFIG_LOCALVERSION={json.dumps(localversion)}"
+    "\\nCONFIG_LOCALVERSION_AUTO=y"
+    "\\nCONFIG_MODULE_SCMVERSION=y\\n"
 )
 fragment.write_text(config)
-
-source = version_file.read_text()
-compiler_c = json.dumps(compiler)
-name_c = json.dumps(display_name)
-
-start = source.index("const char linux_proc_banner[] =")
-end = source.index("BUILD_SALT;", start)
-source = source[:start] + (
-    "const char linux_proc_banner[] =\n"
-    '\t"%s version %s"\n'
-    f'\t" (" {compiler_c} ") %s\\n";\n\n'
-) + source[end:]
-
-# linux_banner is declared weak in this kernel tree and generated
-# separately by the kernel build. Leave its declaration untouched.
-version_file.write_text(source)
 PY
 if [[ "$CLONE_EXTERNAL" == "true" ]]; then
     [[ "$KERNEL_SOURCE" == "Asmodeus7999" ]] || \
@@ -548,10 +526,6 @@ cd "$WORKSPACE"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
-export KBUILD_BUILD_USER="$KERNEL_NAME"
-export KBUILD_BUILD_HOST="$ZIP_PREFIX"
-export KBUILD_BUILD_VERSION="1"
-
 export KCFLAGS="${KCFLAGS:+$KCFLAGS }-Wno-unused-command-line-argument"
 
 log "Building Rock MT6789 kernel with Android Kleaf (LTO=$LTO_MODE)"
@@ -560,8 +534,6 @@ tools/bazel run \
     --jobs="$(nproc)" \
     --notrim \
     --lto="$LTO_MODE" \
-    --action_env=KBUILD_BUILD_USER="$KERNEL_NAME" \
-    --action_env=KBUILD_BUILD_HOST="$ZIP_PREFIX" \
     //common:rock_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
 if [[ "$MALI_DRIVER" == "r54p1" ]]; then
