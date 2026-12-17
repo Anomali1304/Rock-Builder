@@ -441,7 +441,8 @@ for old, new in (
         raise SystemExit(f"Unexpected MGM log format: {old!r}")
     source = source.replace(old, new)
 
-if "int group_id" in source or "int const group_id" in source:
+import re
+if re.search(r"(?<!unsigned )\\bint(?: const)? group_id\\b", source):
     raise SystemExit("Signed MGM group_id parameter remains after compatibility patch")
 if source.count("unsigned int group_id") != 3 or source.count("unsigned int const group_id") != 2:
     raise SystemExit("MGM unsigned group_id signature verification failed")
