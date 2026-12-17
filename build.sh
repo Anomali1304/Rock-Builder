@@ -383,7 +383,9 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
         --branch lineage-23.2 \
         https://github.com/mt6789-transsion/android_vendor_mediatek_kernel_modules-6.12.git \
         "$R54_IMPORT_DIR"
-    git -C "$R54_IMPORT_DIR" sparse-checkout set gpu/gpu_mali/mali_avalon/mali-r54p1
+    git -C "$R54_IMPORT_DIR" sparse-checkout set \
+        gpu/gpu_mali/mali_avalon/mali-r54p1 \
+        gpu/gpu_mali/mali_avalon/mali-r54p1/support
 
     R54_SOURCE="$R54_IMPORT_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1"
     R54_TARGET="$MODULES_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1"
@@ -462,6 +464,11 @@ PY
     # must be present in the R54 DDK include tree and exposed to Kleaf's headers filegroup.
     mkdir -p "$R54_MIDGARD/include/linux" "$R54_MIDGARD/include/mt-plat"
     cp -f "$R32_PMA_HEADER" "$R54_MIDGARD/include/linux/protected_memory_allocator.h"
+    [[ -s "$R54_SOURCE/support/perf_tracker.h" ]] || \
+        die "R54 performance tracker compatibility header missing: $R54_SOURCE/support/perf_tracker.h"
+    cp -f "$R54_SOURCE/support/perf_tracker.h" "$R54_MIDGARD/include/perf_tracker.h"
+    grep -q -- '-I$(src)/include' "$R54_MIDGARD/Kbuild" || \
+        die "R54 Kbuild does not expose the staged support headers"
     # Stage the matching R54 IRQ-monitor API shim. The kernel-tree header
     # lacks irq_mon_aee_period_set(), which the R54 IRQ backend requires.
     cp -f "$R54_IRQ_MON_HEADER" "$R54_MIDGARD/include/mt-plat/mtk_irq_mon.h"
