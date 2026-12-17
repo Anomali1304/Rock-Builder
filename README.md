@@ -92,12 +92,16 @@ The workflow uploads two separate artifacts:
 
 ## Sources & Credits
 
-- [Asmodeus7999 Kernel Source (`6.12`)](https://github.com/Asmodeus7999/android_kernel_xiaomi_rock/tree/6.12)
+- [Asmodeus7999 Rock Kernel Source (`6.12`)](https://github.com/Asmodeus7999/android_kernel_xiaomi_rock/tree/6.12)
+- [Asmodeus7999 MTK Kernel Modules (`6.12`)](https://github.com/Asmodeus7999/MTK_kernel_modules/tree/6.12)
 - [Android Common Kernel](https://android.googlesource.com/kernel/common/)
-- [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next)
-- [SUSFS](https://github.com/simonpunk/susfs4ksu)
-- [ZyC Clang](https://github.com/ZyCromerZ/Clang)
-- [AnyKernel3](https://github.com/Anomali1304/AnyKernel3)
+- [Android Kernel Manifest (`common-android16-6.12-lts`)](https://android.googlesource.com/kernel/manifest/+/refs/heads/common-android16-6.12-lts)
+- [Transsion MT6789 Kernel Modules and Mali r54p1 JM source (`lineage-23.2`)](https://github.com/mt6789-transsion/android_vendor_mediatek_kernel_modules-6.12/tree/lineage-23.2)
+- [KernelSU-Next](https://github.com/pershoot/KernelSU-Next/tree/dev-susfs)
+- [BakaSU](https://github.com/Baka-SU/BakaSU)
+- [SUSFS](https://gitlab.com/simonpunk/susfs4ksu)
+- [AnyKernel3 upstream](https://github.com/osm0sis/AnyKernel3)
+- [AnyKernel3 builder fork](https://github.com/Anomali1304/AnyKernel3/tree/rock)
 
 ## Disclaimer
 
