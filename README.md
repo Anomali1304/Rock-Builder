@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/Anomali1304/Rock-Builder/tree/6.12">
+  <a href="https://github.com/Anomali1304/Rock-Builder/actions/workflows/build.yml">
     <img src="https://raw.githubusercontent.com/Anomali1304/Rock-Builder/6.12/assets/viceversa-mark.svg" width="128" alt="ViceVersa Kernel">
   </a>
 </p>
