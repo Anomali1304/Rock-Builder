@@ -434,7 +434,7 @@ if s.count(old_v2) != 1:
 s = s.replace(old_v2, '-I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2/include')
 irq_include = '-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include'
 if irq_include not in s:
-    s += '\\nccflags-y += ' + irq_include + '\\n'
+s += '\nccflags-y += ' + irq_include + '\n'
 kbuild.write_text(s)
 
 s = build_config.read_text()
