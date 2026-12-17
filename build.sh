@@ -56,7 +56,7 @@ install_susfs() {
 }
 
 setup_root_variant() {
-    local fragment="$KERNEL_DIR/arch/arm64/configs/rock.fragment"
+    local fragment="$KERNEL_DIR/arch/arm64/configs/rock_612.fragment"
     [[ -s "$fragment" ]] || die "rock.fragment missing"
     case "$ROOT_VARIANT" in
         VANILLA)
@@ -283,43 +283,34 @@ fi
 [[ -s "$KERNEL_DIR/build.config.rock" ]] || die "build.config.rock not found in kernel source"
 [[ -s "$KERNEL_DIR/BUILD.bazel" ]] || die "Asmodeus Kleaf BUILD.bazel is missing"
 
-# Apply the Rock fragment at Kleaf's pre_defconfig stage. This matches
-# Asmodeus build.config.rock PRE_DEFCONFIG_CMDS (GKI base + rock_612.fragment).
-python3 - "$KERNEL_DIR/BUILD.bazel" <<'PY'
+# Build the device-specific Kleaf target already defined by Asmodeus.
+# Do not modify the generic GKI kernel_aarch64 target or its BUILD.bazel.
+python3 - "$KERNEL_DIR/BUILD.bazel" "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" <<'PY'
 import pathlib
-import re
 import sys
 
-p = pathlib.Path(sys.argv[1])
-s = p.read_text()
-marker = 'common_kernel(\n    name = "kernel_aarch64",'
-start = s.find(marker)
+build = pathlib.Path(sys.argv[1]).read_text()
+fragment = pathlib.Path(sys.argv[2])
+if not fragment.is_file() or not fragment.stat().st_size:
+    raise SystemExit("Asmodeus MT6789 rock_612.fragment is missing")
+start = build.find('kernel_build(\n    name = "rock",')
 if start < 0:
-    raise SystemExit("Asmodeus BUILD.bazel has no common_kernel kernel_aarch64 target")
-end = s.find("\n)", start)
+    raise SystemExit('Asmodeus BUILD.bazel has no device kernel_build(name = "rock") target')
+end = build.find("\n)", start)
 if end < 0:
-    raise SystemExit("Cannot locate end of kernel_aarch64 target")
-block = s[start:end]
-if "pre_defconfig_fragments" not in block:
-    pattern = r'(    defconfig = "arch/arm64/configs/gki_defconfig",)'
-    block, count = re.subn(
-        pattern,
-        r'\1\n    pre_defconfig_fragments = ["arch/arm64/configs/rock.fragment"],',
-        block,
-        count=1,
-    )
-    if count != 1:
-        raise SystemExit("Cannot attach Rock fragment to kernel_aarch64 pre_defconfig_fragments")
-    s = s[:start] + block + s[end:]
-    p.write_text(s)
+    raise SystemExit("Cannot locate end of Asmodeus rock kernel_build target")
+target = build[start:end]
+for required in (
+    'build_config = "build.config.rock.kleaf"',
+    'defconfig = "arch/arm64/configs/gki_defconfig"',
+    'pre_defconfig_fragments = [',
+    '"arch/arm64/configs/rock_612.fragment"',
+):
+    if required not in target:
+        raise SystemExit(f"Asmodeus rock target is missing expected setting: {required}")
+if 'name = "rock_dist"' not in build:
+    raise SystemExit('Asmodeus BUILD.bazel has no rock_dist packaging target')
 PY
-[[ -s "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" ]] || die "Rock MT6789 Kleaf fragment is missing"
-# Asmodeus keeps the device config in rock_612.fragment. Create the mutable
-# overlay consumed by root integration and kernel identity customization.
-if [[ ! -s "$KERNEL_DIR/arch/arm64/configs/rock.fragment" ]]; then
-    cp -f "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" "$KERNEL_DIR/arch/arm64/configs/rock.fragment"
-fi
-[[ -s "$KERNEL_DIR/arch/arm64/configs/rock.fragment" ]] || die "Rock configuration overlay could not be generated"
 
 for file in build.config.common build.config.aarch64; do
     [[ -s "$WORKSPACE/$file" ]] || die "Saved GKI config missing: $file"
@@ -334,7 +325,7 @@ log "Using the compiler pinned by the Android 16 Kleaf toolchain"
 setup_root_variant
 
 log "Applying kernel identity and localversion"
-python3 - "$KERNEL_DIR/arch/arm64/configs/rock.fragment" "$KERNEL_DIR/init/version.c" "$KERNEL_LOCALVERSION" "$KBUILD_COMPILER_STRING" "$KERNEL_NAME" <<'PY'
+python3 - "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" "$KERNEL_DIR/init/version.c" "$KERNEL_LOCALVERSION" "$KBUILD_COMPILER_STRING" "$KERNEL_NAME" <<'PY'
 import json
 import pathlib
 import re
@@ -348,7 +339,16 @@ config = fragment.read_text()
 config = re.sub(r"(?m)^CONFIG_LOCALVERSION=.*\n?", "", config)
 config = re.sub(r"(?m)^# CONFIG_LOCALVERSION_AUTO is not set\n?", "", config)
 config = re.sub(r"(?m)^CONFIG_LOCALVERSION_AUTO=.*\n?", "", config)
-config += f"\nCONFIG_LOCALVERSION={json.dumps(localversion)}\nCONFIG_LOCALVERSION_AUTO=n\n"
+config = re.sub(r"(?m)^# CONFIG_MODULE_SCMVERSION is not set\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_MODULE_SCMVERSION=.*\n?", "", config)
+config = re.sub(r"(?m)^# CONFIG_SND_VERBOSE_PROCFS is not set\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_SND_VERBOSE_PROCFS=.*\n?", "", config)
+config += (
+    f"\nCONFIG_LOCALVERSION={json.dumps(localversion)}"
+    "\nCONFIG_LOCALVERSION_AUTO=y"
+    "\nCONFIG_MODULE_SCMVERSION=y"
+    "\n# CONFIG_SND_VERBOSE_PROCFS is not set\n"
+)
 fragment.write_text(config)
 
 source = version_file.read_text()
@@ -462,7 +462,7 @@ tools/bazel run \
     --lto="$LTO_MODE" \
     --action_env=KBUILD_BUILD_USER="$KERNEL_NAME" \
     --action_env=KBUILD_BUILD_HOST="$ZIP_PREFIX" \
-    //common:kernel_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
+    //common:rock_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
 IMAGE="$(find "$OUT_DIR/dist" -type f \( -name Image.gz -o -name Image \) -print -quit)"
 [[ -n "$IMAGE" && -s "$IMAGE" ]] || die "Kleaf distribution did not contain Image or Image.gz"
