@@ -17,7 +17,7 @@ on:
         options:
           - r32p1
           - r54p1
-        default: r32p1
+        default: r54p1
       zip_prefix:
         description: ZIP filename prefix
         required: true
