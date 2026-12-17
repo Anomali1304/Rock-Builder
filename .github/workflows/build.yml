@@ -76,7 +76,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: viceversa-rock-612
+  group: viceversa-mt6789-612
   cancel-in-progress: false
 
 jobs:
