@@ -559,6 +559,16 @@ tools/bazel run \
     --action_env=KBUILD_BUILD_HOST="$ZIP_PREFIX" \
     //common:rock_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
+if [[ "$MALI_DRIVER" == "r54p1" ]]; then
+    R54_BAZEL_LABEL="//vendor/mediatek/kernel_modules/gpu/gpu_mali/mali_avalon/mali-r54p1/drivers/gpu/arm/midgard:mali_kbase_mt6789"
+    grep -Fq "$R54_BAZEL_LABEL" "$WORKSPACE/build.log" || die "Build log does not show the Mali R54 Kleaf target"
+    if grep -Fq "//vendor/mediatek/kernel_modules/gpu/gpu_mali/mali_valhall/mali-r32p1/" "$WORKSPACE/build.log"; then
+        die "Build log still contains a Mali R32 Kleaf target; refusing to package this build"
+    fi
+    grep -Fq "MALI_RELEASE_NAME=\\\"r54p1-12eac0\\\"" "$MODULES_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1/drivers/gpu/arm/midgard/Kbuild" || die "R54 DDK release marker missing"
+    log "Verified Mali R54 DDK target and rejected all Mali R32 build targets"
+fi
+
 IMAGE="$(find "$OUT_DIR/dist" -type f \( -name Image.gz -o -name Image \) -print -quit)"
 [[ -n "$IMAGE" && -s "$IMAGE" ]] || die "Kleaf distribution did not contain Image or Image.gz"
 if [[ "$IMAGE" == */Image ]]; then
