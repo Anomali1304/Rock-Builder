@@ -386,7 +386,12 @@ filegroup(
     p.write_text(s)
 PY
 [[ -s "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" ]] || die "Rock MT6789 Kleaf fragment is missing"
-[[ -s "$KERNEL_DIR/arch/arm64/configs/rock.fragment" ]] || die "Generated root configuration fragment is missing"
+# Asmodeus keeps the device config in rock_612.fragment. Create the mutable
+# overlay consumed by root integration and kernel identity customization.
+if [[ ! -s "$KERNEL_DIR/arch/arm64/configs/rock.fragment" ]]; then
+    cp -f "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" "$KERNEL_DIR/arch/arm64/configs/rock.fragment"
+fi
+[[ -s "$KERNEL_DIR/arch/arm64/configs/rock.fragment" ]] || die "Rock configuration overlay could not be generated"
 
 for file in build.config.common build.config.aarch64; do
     [[ -s "$WORKSPACE/$file" ]] || die "Saved GKI config missing: $file"
