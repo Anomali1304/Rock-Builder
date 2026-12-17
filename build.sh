@@ -292,13 +292,12 @@ repo init --no-repo-verify \
     --groups=default,ddk,ddk-external
 repo sync -c -j"$(nproc)" --no-tags --no-clone-bundle --force-sync
 
-# Android 16 / 6.12 uses Kleaf. build/kernel/build.sh is not part of
-# this branch; repo sync supplies the Bazel wrapper and workspace files.
+# Android 16 / 6.12 LTS uses Kleaf with bzlmod. The manifest links
+# kleaf/bazel.sh to tools/bazel and provides MODULE.bazel + WORKSPACE.bzlmod.
 [[ -s "$WORKSPACE/build/kernel/kleaf/bazel.sh" ]] || die "Kleaf Bazel launcher is missing"
-[[ -s "$WORKSPACE/build/kernel/kleaf/bazel.WORKSPACE" ]] || die "Kleaf WORKSPACE is missing"
-mkdir -p "$WORKSPACE/tools"
-ln -sfn ../build/kernel/kleaf/bazel.sh "$WORKSPACE/tools/bazel"
-ln -sfn build/kernel/kleaf/bazel.WORKSPACE "$WORKSPACE/WORKSPACE"
+[[ -s "$WORKSPACE/MODULE.bazel" ]] || die "Kleaf MODULE.bazel is missing"
+[[ -s "$WORKSPACE/WORKSPACE.bzlmod" ]] || die "Kleaf WORKSPACE.bzlmod is missing"
+[[ -x "$WORKSPACE/tools/bazel" ]] || die "Manifest-linked tools/bazel launcher is missing"
 
 for file in build.config.common build.config.aarch64; do
     [[ -s "$KERNEL_DIR/$file" ]] || die "GKI file missing: $KERNEL_DIR/$file"
