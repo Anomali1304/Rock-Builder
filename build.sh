@@ -35,9 +35,7 @@ install_susfs() {
         < "$sus_tmp/kernel_patches/50_add_susfs_in_gki-android16-6.12.patch"; then
         log "SUSFS patch did not apply cleanly. Checking required files."
     fi
-    if grep -q 'set_nameidata(nd, old_dfd, fake_filename, NULL)' "$KERNEL_DIR/fs/namei.c" 2>/dev/null; then
-        sed -i 's/set_nameidata(nd, old_dfd, fake_filename, NULL)/set_nameidata(nd, old_dfd, fake_filename)/g' "$KERNEL_DIR/fs/namei.c"
-    fi
+    # Keep the 4-argument Linux 6.12 set_nameidata() call intact.
     if [[ -s "$KERNEL_DIR/fs/susfs.c" && -s "$KERNEL_DIR/include/linux/susfs.h" ]]; then
         # These helpers are conditionally unused in some BakaSU/SUSFS feature combinations.
         # Mark only these helpers as optional instead of weakening -Werror globally.
