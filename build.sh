@@ -587,7 +587,7 @@ tools/bazel run \
     --defconfig_fragment=//common:rock_defconfig_fragments \
     //common:kernel_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
-IMAGE="$(find "$OUT_DIR/dist" -type f \\( -name Image.gz -o -name Image \\) -print -quit)"
+IMAGE="$(find "$OUT_DIR/dist" -type f \( -name Image.gz -o -name Image \) -print -quit)"
 [[ -n "$IMAGE" && -s "$IMAGE" ]] || die "Kleaf distribution did not contain Image or Image.gz"
 if [[ "$IMAGE" == */Image ]]; then
     gzip -n -9 -c "$IMAGE" > "$OUT_DIR/dist/Image.gz"
