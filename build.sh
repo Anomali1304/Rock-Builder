@@ -543,31 +543,27 @@ KBUILD_BUILD_HOST="$ZIP_PREFIX"
 export KBUILD_BUILD_USER KBUILD_BUILD_HOST
 EOF
 
-# Keep the selected compiler identity intact and omit linker metadata.
+# Keep the selected compiler identity intact using the Asmodeus 6.12
+# mkcompile_h argument layout (CC is argument 2, not argument 6).
 python3 - "$KERNEL_DIR/scripts/mkcompile_h" <<'PY'
 import pathlib
+import re
 import sys
 
 p = pathlib.Path(sys.argv[1])
 s = p.read_text()
-old = 'CC_VERSION="$6"'
-new = '''CC_VERSION="$6"
+old = 'CC_VERSION="$2"'
+new = '''CC_VERSION="$2"
 if [ -n "$KBUILD_COMPILER_STRING" ]; then
 	CC_VERSION="$KBUILD_COMPILER_STRING"
 fi'''
-if old not in s:
-    raise SystemExit("Cannot locate CC_VERSION assignment in scripts/mkcompile_h")
+if s.count(old) != 1:
+    raise SystemExit(f"Expected one CC_VERSION assignment, found {s.count(old)}")
 s = s.replace(old, new, 1)
-old = '''LD_VERSION=$($LD -v | head -n1 | sed 's/(compatible with [^)]*)//' \\
-		      | sed 's/[[:space:]]*$//')'''
-if old not in s:
-    raise SystemExit("Cannot locate linker version block in scripts/mkcompile_h")
-s = s.replace(old, 'LD_VERSION=""', 1)
-old = '''printf '#define LINUX_COMPILER "%s"\\n' "$CC_VERSION, $LD_VERSION"'''
-new = '''printf '#define LINUX_COMPILER "%s"\\n' "$CC_VERSION"'''
-if old not in s:
-    raise SystemExit("Cannot locate LINUX_COMPILER output in scripts/mkcompile_h")
-s = s.replace(old, new, 1)
+pattern = r"(?ms)^LD_VERSION=\$\(LC_ALL=C \$LD -v.*?\n\s*sed -e .*?\n\s*\)"
+s, count = re.subn(pattern, 'LD_VERSION=""', s)
+if count != 1:
+    raise SystemExit(f"Expected one LD_VERSION command, found {count}")
 p.write_text(s)
 PY
 
