@@ -57,7 +57,7 @@ install_susfs() {
 
 setup_root_variant() {
     local fragment="$KERNEL_DIR/arch/arm64/configs/rock_612.fragment"
-    [[ -s "$fragment" ]] || die "rock.fragment missing"
+    [[ -s "$fragment" ]] || die "rock_612.fragment missing"
     case "$ROOT_VARIANT" in
         VANILLA)
             log "Root variant: VANILLA"
@@ -280,7 +280,7 @@ if [[ "$PANEL_PATCH" == true ]]; then
     log "Applied panel refresh-rate modes"
 fi
 
-[[ -s "$KERNEL_DIR/build.config.rock" ]] || die "build.config.rock not found in kernel source"
+[[ -s "$KERNEL_DIR/build.config.rock.kleaf" ]] || die "build.config.rock.kleaf not found in kernel source"
 [[ -s "$KERNEL_DIR/BUILD.bazel" ]] || die "Asmodeus Kleaf BUILD.bazel is missing"
 
 # Build the device-specific Kleaf target already defined by Asmodeus.
@@ -408,7 +408,7 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
     cp -a "$R32_BASE/protected_memory_allocator" "$R54_TARGET/drivers/base/arm/"
 
-    python3 - "$MODULES_DIR/gpu/Makefile" "$R54_TARGET/drivers/gpu/arm/midgard/Kbuild" "$KERNEL_DIR/build.config.rock" <<'PY'
+    python3 - "$MODULES_DIR/gpu/Makefile" "$R54_TARGET/drivers/gpu/arm/midgard/Kbuild" "$KERNEL_DIR/build.config.rock.kleaf" <<'PY'
 import pathlib
 import re
 import sys
