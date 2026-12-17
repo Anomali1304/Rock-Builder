@@ -361,28 +361,34 @@ fi
 [[ -s "$KERNEL_DIR/build.config.rock" ]] || die "build.config.rock not found in kernel source"
 [[ -s "$KERNEL_DIR/BUILD.bazel" ]] || die "Asmodeus Kleaf BUILD.bazel is missing"
 
-# Export the device fragments to Bazel. Kleaf applies them on top of GKI
-# defconfig; legacy PRE_DEFCONFIG_CMDS in build.config.rock are not executed.
+# Apply the Rock fragment at Kleaf's pre_defconfig stage. This matches
+# Asmodeus build.config.rock PRE_DEFCONFIG_CMDS (GKI base + rock_612.fragment).
 python3 - "$KERNEL_DIR/BUILD.bazel" <<'PY'
 import pathlib
+import re
 import sys
 
 p = pathlib.Path(sys.argv[1])
 s = p.read_text()
-marker = 'name = "rock_defconfig_fragments"'
-if marker not in s:
-    s += """
-
-# Rock / MT6789 device configuration consumed by Kleaf.
-filegroup(
-    name = "rock_defconfig_fragments",
-    srcs = [
-        "arch/arm64/configs/rock_612.fragment",
-        "arch/arm64/configs/rock.fragment",
-    ],
-    visibility = ["//visibility:public"],
-)
-"""
+marker = 'common_kernel(\\n    name = "kernel_aarch64",'
+start = s.find(marker)
+if start < 0:
+    raise SystemExit("Asmodeus BUILD.bazel has no common_kernel kernel_aarch64 target")
+end = s.find("\\n)", start)
+if end < 0:
+    raise SystemExit("Cannot locate end of kernel_aarch64 target")
+block = s[start:end]
+if "pre_defconfig_fragments" not in block:
+    pattern = r'(    defconfig = "arch/arm64/configs/gki_defconfig",)'
+    block, count = re.subn(
+        pattern,
+        r'\\1\\n    pre_defconfig_fragments = ["arch/arm64/configs/rock.fragment"],',
+        block,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("Cannot attach Rock fragment to kernel_aarch64 pre_defconfig_fragments")
+    s = s[:start] + block + s[end:]
     p.write_text(s)
 PY
 [[ -s "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" ]] || die "Rock MT6789 Kleaf fragment is missing"
@@ -513,61 +519,9 @@ PY
     rm -rf "$R54_IMPORT_DIR"
 fi
 
-# Match the GKI build.config preparation used by 3-Cluster-CPU.
-sed -i '/build.config.common/d; /build.config.aarch64/d' "$KERNEL_DIR/build.config.rock"
-sed -i '1i . ./build.config.common' "$KERNEL_DIR/build.config.rock"
-sed -i '2i . ./build.config.aarch64' "$KERNEL_DIR/build.config.rock"
-sed -i 's|${ROOT_DIR}/${KERNEL_DIR}/|${KERNEL_DIR}/|g' "$KERNEL_DIR/build.config.rock"
+# Legacy build.config and mkcompile_h hooks are intentionally not patched.
+# Android 16 uses Kleaf; build configuration is declared on the Bazel target.
 
-if [[ ! -d "$MODULES_DIR" ]]; then
-    log "No vendor module source available. Disabling EXT_MODULES in build.config.rock"
-    python3 - "$KERNEL_DIR/build.config.rock" <<'PY'
-import pathlib
-import re
-import sys
-
-path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-text, count = re.subn(r'(?ms)^EXT_MODULES=".*?^"', 'EXT_MODULES=""', text)
-if count != 1:
-    raise SystemExit(f"Expected one EXT_MODULES block, found {count}")
-path.write_text(text)
-PY
-fi
-
-# Keep build identity deterministic after GKI build.config files are sourced.
-cat >> "$KERNEL_DIR/build.config.rock" <<EOF
-
-KBUILD_BUILD_USER="$KERNEL_NAME"
-KBUILD_BUILD_HOST="$ZIP_PREFIX"
-export KBUILD_BUILD_USER KBUILD_BUILD_HOST
-EOF
-
-# Keep the selected compiler identity intact using the Asmodeus 6.12
-# mkcompile_h argument layout (CC is argument 2, not argument 6).
-python3 - "$KERNEL_DIR/scripts/mkcompile_h" <<'PY'
-import pathlib
-import re
-import sys
-
-p = pathlib.Path(sys.argv[1])
-s = p.read_text()
-old = 'CC_VERSION="$2"'
-new = '''CC_VERSION="$2"
-if [ -n "$KBUILD_COMPILER_STRING" ]; then
-	CC_VERSION="$KBUILD_COMPILER_STRING"
-fi'''
-if s.count(old) != 1:
-    raise SystemExit(f"Expected one CC_VERSION assignment, found {s.count(old)}")
-s = s.replace(old, new, 1)
-pattern = r"(?ms)^LD_VERSION=\$\(LC_ALL=C \$LD -v.*?\n\s*sed -e .*?\n\s*\)"
-s, count = re.subn(pattern, 'LD_VERSION=""', s)
-if count != 1:
-    raise SystemExit(f"Expected one LD_VERSION command, found {count}")
-p.write_text(s)
-PY
-
-# The kernel tree's build script expects the Rock build config at common/build.config.rock.
 cd "$WORKSPACE"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
@@ -583,7 +537,9 @@ cd "$WORKSPACE"
 tools/bazel run \
     --jobs="$(nproc)" \
     --notrim \
-    --defconfig_fragment=//common:rock_defconfig_fragments \
+    --lto="$LTO_MODE" \
+    --action_env=KBUILD_BUILD_USER="$KERNEL_NAME" \
+    --action_env=KBUILD_BUILD_HOST="$ZIP_PREFIX" \
     //common:kernel_dist -- --destdir="$OUT_DIR/dist" 2>&1 | tee "$WORKSPACE/build.log"
 
 IMAGE="$(find "$OUT_DIR/dist" -type f \( -name Image.gz -o -name Image \) -print -quit)"
@@ -758,8 +714,8 @@ log "Kernel ZIP contents verified (8 files; no placeholder or directory entries)
 
 # Remove DWARF/debug sections from selected modules before packaging.
 # Keep normal ELF symbols so the kernel can still resolve module symbols.
-LLVM_STRIP="$(dirname "$CLANG_BIN")/llvm-strip"
-[[ -x "$LLVM_STRIP" ]] || die "llvm-strip not found in selected Clang toolchain: $LLVM_STRIP"
+LLVM_STRIP="$(command -v llvm-strip || true)"
+[[ -n "$LLVM_STRIP" && -x "$LLVM_STRIP" ]] || die "llvm-strip is required (install the llvm package)"
 
 log "Stripping debug information from selected modules"
 declare -A STRIPPED_MODULE_MAP=()
