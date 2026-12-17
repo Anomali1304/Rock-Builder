@@ -662,7 +662,7 @@ log "AnyKernel label: $KERNEL_DISPLAY_STRING (installer restricted to Android 16
 
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"
-for item in LICENSE anykernel.sh META-INF patch ramdisk; do
+for item in LICENSE anykernel.sh META-INF; do
     [[ -e "$AK_DIR/$item" ]] || die "Required AnyKernel3 item missing: $item"
     cp -a "$AK_DIR/$item" "$STAGE_DIR/"
 done
@@ -688,9 +688,29 @@ MODULES_ZIP="$SAFE_PREFIX-Modules-${ROOT_VARIANT_LABEL}-$BUILD_STAMP.zip"
 
 (
     cd "$STAGE_DIR"
-    zip -qr9 "$RELEASE_DIR/$KERNEL_ZIP" "$IMAGE_NAME" LICENSE META-INF anykernel.sh patch ramdisk tools
+    zip -qr9D "$RELEASE_DIR/$KERNEL_ZIP" "$IMAGE_NAME" LICENSE META-INF anykernel.sh tools
 )
 unzip -tq "$RELEASE_DIR/$KERNEL_ZIP" >/dev/null
+
+EXPECTED_KERNEL_ZIP_FILES=(
+    Image.gz
+    LICENSE
+    anykernel.sh
+    META-INF/com/google/android/update-binary
+    META-INF/com/google/android/updater-script
+    tools/ak3-core.sh
+    tools/busybox
+    tools/magiskboot
+)
+EXPECTED_KERNEL_ZIP_LIST="$(printf '%s\n' "${EXPECTED_KERNEL_ZIP_FILES[@]}" | sort)"
+ACTUAL_KERNEL_ZIP_LIST="$(unzip -Z1 "$RELEASE_DIR/$KERNEL_ZIP" | sort)"
+if [[ "$ACTUAL_KERNEL_ZIP_LIST" != "$EXPECTED_KERNEL_ZIP_LIST" ]]; then
+    diff -u \
+        <(printf '%s\n' "$EXPECTED_KERNEL_ZIP_LIST") \
+        <(printf '%s\n' "$ACTUAL_KERNEL_ZIP_LIST") >&2 || true
+    die "Kernel ZIP contents differ from the required allowlist"
+fi
+log "Kernel ZIP contents verified (8 files; no placeholder or directory entries)"
 
 # Remove DWARF/debug sections from selected modules before packaging.
 # Keep normal ELF symbols so the kernel can still resolve module symbols.

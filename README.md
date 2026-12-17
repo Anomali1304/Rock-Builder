@@ -87,7 +87,7 @@ The builder rewrites the mode list of `panel-nt36672c-tianma-fhdp-dsi-vdo-90hz-l
 
 The workflow uploads two separate artifacts:
 
-- **Kernel ZIP:** Minimal AnyKernel3-based flashable package containing `Image.gz`; its installer accepts Android 16 only.
+- **Kernel ZIP:** Minimal AnyKernel3-based flashable package containing `Image.gz`, the license and installer scripts, plus only the required `ak3-core.sh`, `busybox`, and `magiskboot` tools. Its installer accepts Android 16 only. Empty `patch/` and `ramdisk/` placeholders and unrelated optional upstream tools are excluded; the builder verifies the exact file allowlist before upload.
 - **Modules ZIP:** Two top-level folders: `modulesdlkm/` (192 `.ko` files) and `modulesvboot/` (194 `.ko` files, sourced from the kernel tree's `modulesvndr/`). Duplicate basenames remain in both folders when present in both source inventories.
 
 ## Sources & Credits
