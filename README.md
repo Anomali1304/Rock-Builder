@@ -45,7 +45,6 @@ The kernel source and target device are fixed by this builder. Only the build co
 | Input | Default | Description |
 |---|---|---|
 | Mali driver | `r54p1` | Selects `r32p1` or experimental `r54p1`. |
-| Kernel name | `ViceVersa` | One naming value controls the kernel release suffix, AnyKernel installer label, ZIP prefixes, and artifact names. |
 | LTO | Thin | Selects Thin or Full LTO. |
 | Root variant | Vanilla | Vanilla, KernelSU-Next, or BakaSU. |
 | Modules | Empty | Empty selects the complete configured module inventory. Otherwise, provide comma-separated module basenames. |
@@ -94,7 +93,7 @@ Panel timing changes are experimental. Validate display stability, touch behavio
 
 ## Kernel identity and outputs
 
-The `kernel_name` input is the single project naming source. With the default `ViceVersa` value, the builder derives:
+The project identity is fixed to `ViceVersa`. There is no custom naming input. The builder derives:
 
 | Output | Example |
 |---|---|
