@@ -428,11 +428,11 @@ compiler_c = json.dumps(compiler)
 name_c = json.dumps(display_name)
 
 start = source.index("const char linux_proc_banner[] =")
-end = source.index("\n\nBUILD_SALT;", start)
+end = source.index("BUILD_SALT;", start)
 source = source[:start] + (
     "const char linux_proc_banner[] =\n"
     '\t"%s version %s"\n'
-    f'\t" (" {compiler_c} ") %s\\n";'
+    f'\t" (" {compiler_c} ") %s\\n";\n\n'
 ) + source[end:]
 
 start = source.index("const char linux_banner[] =")
