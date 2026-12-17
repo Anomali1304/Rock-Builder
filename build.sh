@@ -135,7 +135,6 @@ fi
 ROOT_VARIANT="${ROOT_VARIANT:-VANILLA}"
 ZIP_PREFIX="${ZIP_PREFIX:-Rock}"
 KERNEL_NAME="${KERNEL_NAME:-AlterEgo}"
-KERNEL_DISPLAY_STRING="${KERNEL_DISPLAY_STRING:-Xiaomi Rock Kernel 6.12}"
 KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION:--AlterEgo}"
 # Remove a trailing plus marker from the displayed release.
 KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION%+}"
@@ -215,6 +214,14 @@ git -C "$KERNEL_DIR" checkout --quiet "$KERNEL_BRANCH"
 SOURCE_COMMIT="$(git -C "$KERNEL_DIR" rev-parse --short=12 HEAD)"
 SOURCE_VERSION="$(sed -n 's/^PATCHLEVEL = //p' "$KERNEL_DIR/Makefile" | head -1)"
 [[ "$SOURCE_VERSION" == "12" ]] || die "Selected source is not Linux 6.12 (PATCHLEVEL=$SOURCE_VERSION)"
+KERNEL_VERSION_MAJOR="$(sed -n 's/^VERSION = //p' "$KERNEL_DIR/Makefile" | head -1)"
+KERNEL_VERSION_SUBLEVEL="$(sed -n 's/^SUBLEVEL = //p' "$KERNEL_DIR/Makefile" | head -1)"
+KERNEL_VERSION_EXTRA="$(sed -n 's/^EXTRAVERSION = //p' "$KERNEL_DIR/Makefile" | head -1)"
+[[ "$KERNEL_VERSION_MAJOR" =~ ^[0-9]+$ && "$SOURCE_VERSION" =~ ^[0-9]+$ && "$KERNEL_VERSION_SUBLEVEL" =~ ^[0-9]+$ ]] || \
+    die "Could not parse kernel version from $KERNEL_DIR/Makefile"
+KERNEL_BASE_VERSION="${KERNEL_VERSION_MAJOR}.${SOURCE_VERSION}.${KERNEL_VERSION_SUBLEVEL}${KERNEL_VERSION_EXTRA}"
+KERNEL_DISPLAY_STRING="${KERNEL_DISPLAY_STRING:-Xiaomi Rock Kernel ${KERNEL_BASE_VERSION}${KERNEL_LOCALVERSION}}"
+log "Kernel release label: ${KERNEL_BASE_VERSION}${KERNEL_LOCALVERSION}"
 python3 - "$KERNEL_DIR/BUILD.bazel" "$KERNEL_DIR/arch/arm64/configs/rock_612.fragment" <<'PY'
 import pathlib
 import sys
