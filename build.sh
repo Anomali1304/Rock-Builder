@@ -355,11 +355,11 @@ fragment = pathlib.Path(sys.argv[1])
 localversion = sys.argv[2]
 
 config = fragment.read_text()
-config = re.sub(r"(?m)^CONFIG_LOCALVERSION=.*\\n?", "", config)
-config = re.sub(r"(?m)^# CONFIG_LOCALVERSION_AUTO is not set\\n?", "", config)
-config = re.sub(r"(?m)^CONFIG_LOCALVERSION_AUTO=.*\\n?", "", config)
-config = re.sub(r"(?m)^# CONFIG_MODULE_SCMVERSION is not set\\n?", "", config)
-config = re.sub(r"(?m)^CONFIG_MODULE_SCMVERSION=.*\\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_LOCALVERSION=.*\n?", "", config)
+config = re.sub(r"(?m)^# CONFIG_LOCALVERSION_AUTO is not set\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_LOCALVERSION_AUTO=.*\n?", "", config)
+config = re.sub(r"(?m)^# CONFIG_MODULE_SCMVERSION is not set\n?", "", config)
+config = re.sub(r"(?m)^CONFIG_MODULE_SCMVERSION=.*\n?", "", config)
 config += (
     f"\nCONFIG_LOCALVERSION={json.dumps(localversion)}"
     "\n# CONFIG_LOCALVERSION_AUTO is not set"
