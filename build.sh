@@ -292,6 +292,16 @@ repo init --no-repo-verify \
     --groups=default,ddk,ddk-external
 repo sync -c -j"$(nproc)" --no-tags --no-clone-bundle --force-sync
 
+# The manifest marks kernel/build as a DDK project. Fetch it explicitly so
+# the Kleaf entrypoint is present even when repo group filtering omits it.
+if [[ ! -s "$WORKSPACE/build/kernel/build.sh" ]]; then
+    log "Fetching Android kernel/build entrypoint explicitly"
+    mkdir -p "$WORKSPACE/build"
+    git clone --depth=1 --single-branch --branch main-kernel-2025 \
+        https://android.googlesource.com/kernel/build "$WORKSPACE/build/kernel"
+fi
+[[ -s "$WORKSPACE/build/kernel/build.sh" ]] || die "Android kernel/build entrypoint is still missing"
+
 for file in build.config.common build.config.aarch64; do
     [[ -s "$KERNEL_DIR/$file" ]] || die "GKI file missing: $KERNEL_DIR/$file"
     cp "$KERNEL_DIR/$file" "$WORKSPACE/$file"
