@@ -121,7 +121,7 @@ case "$KERNEL_SOURCE" in
 esac
 
 MODULE_SELECTION="${MODULES:-}"
-MALI_DRIVER="${MALI_DRIVER:-r32p1}"
+MALI_DRIVER="${MALI_DRIVER:-r54p1}"
 case "$MALI_DRIVER" in
     r32p1|r54p1) ;;
     *) die "Unknown MALI_DRIVER: $MALI_DRIVER (expected r32p1 or r54p1)" ;;
