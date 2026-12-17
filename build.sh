@@ -318,7 +318,7 @@ for required in (
         raise SystemExit(f"Asmodeus rock target is missing expected setting: {required}")
 if "module_outs = [" in target:
     raise SystemExit("Unexpected existing module_outs in Asmodeus rock target; review before replacing")
-entries = "    module_outs = [\\n" + "".join(f"        {item!r},\\n" for item in modules) + "    ],\\n"
+entries = "    module_outs = [\n" + "".join(f"        {item!r},\n" for item in modules) + "    ],\n"
 anchor = "    strip_modules = True,"
 if target.count(anchor) != 1:
     raise SystemExit("Cannot uniquely locate rock target strip_modules setting")
