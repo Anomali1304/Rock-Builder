@@ -134,7 +134,7 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
 fi
 ROOT_VARIANT="${ROOT_VARIANT:-VANILLA}"
 ZIP_PREFIX="${ZIP_PREFIX:-Rock}"
-KERNEL_NAME="${KERNEL_NAME:-AlterEgo}"
+KERNEL_NAME="${KERNEL_NAME:-ViceVersa}"
 KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION:--AlterEgo}"
 # Remove a trailing plus marker from the displayed release.
 KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION%+}"
