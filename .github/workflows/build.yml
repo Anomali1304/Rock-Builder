@@ -147,7 +147,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl dwarves flex git jq libelf-dev libssl-dev python-is-python3 python3 rsync unzip wget zip zstd
+          sudo apt-get install -y bc bison build-essential ccache curl dwarves flex git jq libelf-dev libssl-dev llvm python-is-python3 python3 rsync unzip wget zip zstd
 
       - name: Build kernel and package modules
         run: bash build.sh
