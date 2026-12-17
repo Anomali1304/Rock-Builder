@@ -38,20 +38,6 @@ on:
         required: true
         type: string
         default: -AlterEgo
-      clang_vendor:
-        description: Clang toolchain
-        required: true
-        type: choice
-        options:
-          - GKI
-          - ZyC
-          - Custom
-        default: GKI
-      clang_custom_url:
-        description: Custom Clang archive URL, required only for Custom
-        required: false
-        type: string
-        default: ""
       lto:
         description: Link-time optimization mode
         required: true
@@ -129,8 +115,6 @@ jobs:
       MALI_DRIVER: ${{ inputs.mali_driver }}
       MODULES: ${{ inputs.modules }}
       ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' }}
-      CLANG_VENDOR: ${{ inputs.clang_vendor }}
-      CLANG_CUSTOM_URL: ${{ inputs.clang_custom_url }}
       LTO_MODE: ${{ inputs.lto }}
       ZIP_PREFIX: ${{ inputs.zip_prefix }}
       KERNEL_NAME: ${{ inputs.kernel_name }}
