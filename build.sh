@@ -296,6 +296,9 @@ repo sync -c -j"$(nproc)" --no-tags --no-clone-bundle --force-sync
 # the Kleaf entrypoint is present even when repo group filtering omits it.
 if [[ ! -s "$WORKSPACE/build/kernel/build.sh" ]]; then
     log "Fetching Android kernel/build entrypoint explicitly"
+    # repo sync may leave a non-empty project checkout without the expected
+    # Kleaf entrypoint. Replace that directory with the pinned kernel/build tree.
+    rm -rf "$WORKSPACE/build/kernel"
     mkdir -p "$WORKSPACE/build"
     git clone --depth=1 --single-branch --branch main-kernel-2025 \
         https://android.googlesource.com/kernel/build "$WORKSPACE/build/kernel"
