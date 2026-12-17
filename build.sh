@@ -408,10 +408,13 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 source = path.read_text()
-call = '\\t\\tirq_mon_aee_period_set(kbdev->irqs[i].irq, MALI_IRQ_PERIOD_BURST);\\n'
-if source.count(call) != 1:
-    raise SystemExit('Expected exactly one unsupported irq_mon_aee_period_set() call in R54 IRQ source')
-path.write_text(source.replace(call, ''))
+import re
+
+pattern = r'(?m)^\\s*irq_mon_aee_period_set\\(kbdev->irqs\\[i\\]\\.irq, MALI_IRQ_PERIOD_BURST\\);\\s*\\n'
+updated, count = re.subn(pattern, '', source)
+if count != 1:
+    raise SystemExit(f'Expected exactly one unsupported irq_mon_aee_period_set() call in R54 IRQ source, found {count}')
+path.write_text(updated)
 print('Removed unsupported Transsion IRQ-monitor period hook for MT6789.')
 PY
     # The MTK module recipe builds these companion modules from the selected DDK directory.
