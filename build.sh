@@ -455,6 +455,84 @@ if s.count(old_cfg) != 1:
     raise SystemExit('Could not uniquely find Rock r32p1 GPU build selector')
 build_config.write_text(s.replace(old_cfg, 'LOCAL_MTK_GPU_VERSION="mali_avalon_r54p1_mt6789"'))
 PY
+    # Kleaf builds external modules from explicit labels in the cloned modules repo's
+    # root BUILD.bazel. Changing gpu/Makefile alone does not move those labels.
+    R54_BASE="$R54_TARGET/drivers/base/arm"
+    R54_MIDGARD="$R54_TARGET/drivers/gpu/arm/midgard"
+    mkdir -p "$R54_MIDGARD"
+    cat > "$MODULES_DIR/gpu/gpu_mali/mali_avalon/Makefile" <<'MAKE'
+# MT6789 Mali Avalon R54 DDK directory selector.
+ifneq ($(CONFIG_MTK_GPU_VERSION),)
+MTK_GPU_VERSION = $(subst ",,$(CONFIG_MTK_GPU_VERSION))
+endif
+ifneq ($(word 3,$(MTK_GPU_VERSION)),)
+obj-y += mali-$(word 3,$(MTK_GPU_VERSION))/drivers/gpu/arm/midgard/
+else
+$(error Unsupported Mali Avalon version: $(MTK_GPU_VERSION))
+endif
+MAKE
+
+    python3 - "$MODULES_DIR/BUILD.bazel" "$R54_MIDGARD" "$R54_BASE/memory_group_manager" "$R54_BASE/protected_memory_allocator" <<'PY'
+import pathlib
+import sys
+
+root_build, midgard, mgm, pma = map(pathlib.Path, sys.argv[1:])
+root = root_build.read_text()
+old = "gpu/gpu_mali/mali_valhall/mali-r32p1"
+new = "gpu/gpu_mali/mali_avalon/mali-r54p1"
+for target in (
+    f"//vendor/mediatek/kernel_modules/{old}/drivers/base/arm/memory_group_manager:mali_mgm",
+    f"//vendor/mediatek/kernel_modules/{old}/drivers/base/arm/protected_memory_allocator:mali_prot_alloc",
+    f"//vendor/mediatek/kernel_modules/{old}/drivers/gpu/arm/midgard:mali_kbase_mt6789",
+):
+    if root.count(target) != 1:
+        raise SystemExit(f"Expected exactly one Kleaf module-group entry: {target}")
+    root = root.replace(target, target.replace(old, new))
+if old in root:
+    raise SystemExit("A Mali R32 Bazel label remains in the external module group")
+root_build.write_text(root)
+
+header = f"//vendor/mediatek/kernel_modules/{new}/drivers/gpu/arm/midgard:headers"
+midgard.joinpath("BUILD.bazel").write_text('''load("//build/kernel/kleaf:kernel.bzl", "kernel_module")
+
+filegroup(
+    name = "headers",
+    srcs = glob(["**/*.h"]),
+    visibility = ["//vendor/mediatek/kernel_modules/gpu:__subpackages__"],
+)
+
+kernel_module(
+    name = "mali_kbase_mt6789",
+    srcs = glob(["**"], exclude = ["BUILD.bazel"]),
+    outs = ["mali_kbase_mt6789.ko"],
+    kernel_build = "//common:rock",
+    visibility = ["//vendor/mediatek/kernel_modules:__subpackages__"],
+)
+''')
+for directory, name, output in (
+    (mgm, "mali_mgm", "mali_mgm.ko"),
+    (pma, "mali_prot_alloc", "mali_prot_alloc.ko"),
+):
+    directory.joinpath("BUILD.bazel").write_text(f'''load("//build/kernel/kleaf:kernel.bzl", "kernel_module")
+
+kernel_module(
+    name = "{name}",
+    srcs = glob(["**"], exclude = ["BUILD.bazel"]) + [
+        "{header}",
+    ],
+    outs = ["{output}"],
+    kernel_build = "//common:rock",
+    visibility = ["//vendor/mediatek/kernel_modules:__subpackages__"],
+)
+''')
+print("Kleaf Mali module group redirected to R54: kbase, MGM and PMA")
+PY
+    # Fail closed if the selected Kleaf module group or DDK directory still points at R32.
+    grep -q 'mali_avalon/mali-r54p1/drivers/gpu/arm/midgard:mali_kbase_mt6789' "$MODULES_DIR/BUILD.bazel" || die "Kleaf Mali R54 target was not registered"
+    grep -q 'mali_avalon_r54p1_mt6789' "$KERNEL_DIR/build.config.rock.kleaf" || die "R54 GPU version selector was not applied"
+    [[ -s "$R54_MIDGARD/Kbuild" ]] || die "R54 midgard Kbuild missing after import"
+    [[ -s "$R54_MIDGARD/BUILD.bazel" ]] || die "R54 Kleaf BUILD.bazel missing after import"
+    log "Kleaf Mali module group now targets R54 DDK only"
     rm -rf "$R54_IMPORT_DIR"
 fi
 
