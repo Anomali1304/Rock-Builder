@@ -403,6 +403,58 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     mkdir -p "$R54_TARGET/drivers/base/arm"
     cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
     cp -a "$R32_BASE/protected_memory_allocator" "$R54_TARGET/drivers/base/arm/"
+    # R32 MGM companion callbacks predate the unsigned group_id API used by
+    # the R54 DDK. Adapt the imported implementation before Kleaf compilation.
+    MGM_SOURCE="$R54_TARGET/drivers/base/arm/memory_group_manager/memory_group_manager.c"
+    [[ -s "$MGM_SOURCE" ]] || die "Imported MGM implementation missing"
+    python3 - "$MGM_SOURCE" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+replacements = (
+    ("\t\tgroup_id, int order, bool alloc)", "\t\tunsigned int group_id, int order, bool alloc)"),
+    ("mgm_dev, int group_id,", "mgm_dev, unsigned int group_id,"),
+    ("mgm_dev, int const group_id,", "mgm_dev, unsigned int const group_id,"),
+)
+for old, new in replacements:
+    count = source.count(old)
+    expected = 1 if old.startswith("\t\tgroup_id") else 2
+    if count != expected:
+        raise SystemExit(f"Unexpected MGM signature pattern {old!r}: expected {expected}, found {count}")
+    source = source.replace(old, new)
+
+negative_guard = "if (WARN_ON(group_id < 0) ||\n\t\tWARN_ON(group_id >= MEMORY_GROUP_MANAGER_NR_GROUPS))"
+if source.count(negative_guard) != 3:
+    raise SystemExit("Expected exactly three signed group_id range guards in MGM callbacks")
+source = source.replace(
+    negative_guard,
+    "if (WARN_ON(group_id >= MEMORY_GROUP_MANAGER_NR_GROUPS))",
+)
+for old, new in (
+    ('group_id=%d gfp_mask=', 'group_id=%u gfp_mask='),
+    ('group_id=%d page=', 'group_id=%u page='),
+    ('group_id=%d, vma=', 'group_id=%u, vma='),
+):
+    if source.count(old) != 1:
+        raise SystemExit(f"Unexpected MGM log format: {old!r}")
+    source = source.replace(old, new)
+
+if "int group_id" in source or "int const group_id" in source:
+    raise SystemExit("Signed MGM group_id parameter remains after compatibility patch")
+if source.count("unsigned int group_id") != 3 or source.count("unsigned int const group_id") != 2:
+    raise SystemExit("MGM unsigned group_id signature verification failed")
+if "WARN_ON(group_id < 0)" in source:
+    raise SystemExit("Invalid negative check remains for unsigned MGM group_id")
+path.write_text(source)
+print("MGM R54 callback compatibility verified: all group_id parameters are unsigned")
+PY
+    [[ -s "$MGM_SOURCE" ]] || die "MGM source disappeared after compatibility patch"
+    grep -q 'unsigned int group_id' "$MGM_SOURCE" || die "MGM unsigned callback patch missing"
+    grep -q 'unsigned int const group_id' "$MGM_SOURCE" || die "MGM const callback patch missing"
+    ! grep -q 'WARN_ON(group_id < 0)' "$MGM_SOURCE" || die "MGM signed group_id guard remains"
+    log "Validated MGM callback signatures for Mali R54"
     # MGM/PMA sources are imported from R32, so their matching public headers
     # must be present in the R54 DDK include tree and exposed to Kleaf's headers filegroup.
     mkdir -p "$R54_MIDGARD/include/linux" "$R54_MIDGARD/include/mt-plat"
