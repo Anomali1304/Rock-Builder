@@ -28,6 +28,11 @@ on:
         required: true
         type: string
         default: AlterEgo
+      kernel_display_string:
+        description: AnyKernel installer display label
+        required: true
+        type: string
+        default: Xiaomi Rock Kernel 6.12
       localversion:
         description: Kernel localversion suffix
         required: true
@@ -129,6 +134,7 @@ jobs:
       LTO_MODE: ${{ inputs.lto }}
       ZIP_PREFIX: ${{ inputs.zip_prefix }}
       KERNEL_NAME: ${{ inputs.kernel_name }}
+      KERNEL_DISPLAY_STRING: ${{ inputs.kernel_display_string }}
       KERNEL_LOCALVERSION: ${{ inputs.localversion }}
       CLONE_EXTERNAL_MODULES: ${{ inputs.clone_external_modules }}
       GPU_OC_TARGET: ${{ inputs.gpu_oc_target }}

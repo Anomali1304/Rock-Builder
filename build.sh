@@ -229,6 +229,7 @@ fi
 ROOT_VARIANT="${ROOT_VARIANT:-VANILLA}"
 ZIP_PREFIX="${ZIP_PREFIX:-Rock}"
 KERNEL_NAME="${KERNEL_NAME:-AlterEgo}"
+KERNEL_DISPLAY_STRING="${KERNEL_DISPLAY_STRING:-Xiaomi Rock Kernel 6.12}"
 KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION:--AlterEgo}"
 # Remove a trailing plus marker from the displayed release.
 KERNEL_LOCALVERSION="${KERNEL_LOCALVERSION%+}"
@@ -642,7 +643,7 @@ log "Cloning AnyKernel3"
 git clone --depth=1 --single-branch --branch "$ANYKERNEL_BRANCH" "$ANYKERNEL_REPO" "$AK_DIR"
 [[ -s "$AK_DIR/anykernel.sh" ]] || die "AnyKernel3 anykernel.sh missing"
 
-python3 - "$AK_DIR/anykernel.sh" "$KERNEL_NAME" <<'PY'
+python3 - "$AK_DIR/anykernel.sh" "$KERNEL_DISPLAY_STRING" <<'PY'
 import pathlib
 import re
 import sys
@@ -652,8 +653,12 @@ s = p.read_text()
 s, n = re.subn(r"(?m)^kernel\.string=.*$", "kernel.string=" + sys.argv[2], s)
 if n != 1:
     raise SystemExit(f"Expected one kernel.string entry, found {n}")
+s, n = re.subn(r"(?m)^supported\.versions=.*$", "supported.versions=16", s)
+if n != 1:
+    raise SystemExit(f"Expected one supported.versions entry, found {n}")
 p.write_text(s)
 PY
+log "AnyKernel label: $KERNEL_DISPLAY_STRING (installer restricted to Android 16)"
 
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"

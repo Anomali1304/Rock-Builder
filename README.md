@@ -32,7 +32,8 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 - Select the existing Mali r32p1 driver or the experimental r54p1 Job Manager port (Asmodeus 6.12 only).
 - Build all external modules or select specific modules.
 - Generate separate flashable kernel and modules ZIP files.
-- Configure kernel name, local version, and ZIP prefix.
+- Restrict the AnyKernel ZIP installer to Android 16; manual image flashing is not covered by this installer check.
+- Configure the kernel build name, AnyKernel installer label, local version, and ZIP prefix independently.
 - Override the MT6789 GPU frequency and voltage table from `gpu/gpufreq_mt6789.h`.
 - Select a GPU maximum frequency from 1100 to 1500 MHz in 25 MHz steps.
 - Type your own panel refresh rates in the workflow; they are sorted ascending automatically.
@@ -54,6 +55,7 @@ Automated kernel builder for Xiaomi Rock (MT6789), powered by GitHub Actions.
 |---|---|
 | Kernel Source | Asmodeus7999 `6.12` (default and only supported source) |
 | Mali Driver | r32p1 (default), r54p1 (experimental; Asmodeus7999 only) |
+| AnyKernel Installer Label | `Xiaomi Rock Kernel 6.12` (default; customizable independently of kernel build name) |
 | Clang | GKI, ZyC, Custom |
 | LTO | Thin, Full |
 | Root Variant | Vanilla, KSU Next, BakaSU |
@@ -85,7 +87,7 @@ The builder rewrites the mode list of `panel-nt36672c-tianma-fhdp-dsi-vdo-90hz-l
 
 The workflow uploads two separate artifacts:
 
-- **Kernel ZIP:** Minimal AnyKernel3-based flashable package containing `Image.gz`.
+- **Kernel ZIP:** Minimal AnyKernel3-based flashable package containing `Image.gz`; its installer accepts Android 16 only.
 - **Modules ZIP:** Two top-level folders: `modulesdlkm/` (192 `.ko` files) and `modulesvboot/` (194 `.ko` files, sourced from the kernel tree's `modulesvndr/`). Duplicate basenames remain in both folders when present in both source inventories.
 
 ## Sources & Credits
