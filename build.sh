@@ -445,6 +445,22 @@ $(error Unsupported Mali Avalon version: $(MTK_GPU_VERSION))
 endif
 MAKE
 
+    # Kleaf's external-module action invokes the module through its Makefile.
+    # The Transsion R54 drop provides Kbuild only, so add the standard wrapper.
+    cat > "$R54_MIDGARD/Makefile" <<'MAKE'
+ifneq ($(KERNELRELEASE),)
+include $(src)/Kbuild
+else
+.PHONY: all modules_install clean
+all:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
+modules_install:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules_install
+clean:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) clean
+endif
+MAKE
+
     python3 - "$MODULES_DIR/BUILD.bazel" "$R54_MIDGARD" "$R54_BASE/memory_group_manager" "$R54_BASE/protected_memory_allocator" <<'PY'
 import pathlib
 import sys
@@ -504,6 +520,7 @@ PY
     grep -q 'mali_avalon/mali-r54p1/drivers/gpu/arm/midgard:mali_kbase_mt6789' "$MODULES_DIR/BUILD.bazel" || die "Kleaf Mali R54 target was not registered"
     grep -q 'mali_avalon_r54p1_mt6789' "$KERNEL_DIR/build.config.rock.kleaf" || die "R54 GPU version selector was not applied"
     [[ -s "$R54_MIDGARD/Kbuild" ]] || die "R54 midgard Kbuild missing after import"
+    [[ -s "$R54_MIDGARD/Makefile" ]] || die "R54 midgard Makefile wrapper missing after import"
     [[ -s "$R54_MIDGARD/BUILD.bazel" ]] || die "R54 Kleaf BUILD.bazel missing after import"
     log "Kleaf Mali module group now targets R54 DDK only"
     rm -rf "$R54_IMPORT_DIR"
