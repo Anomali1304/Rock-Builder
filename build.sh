@@ -297,7 +297,7 @@ repo sync -c -j"$(nproc)" --no-tags --no-clone-bundle --force-sync
 [[ -s "$WORKSPACE/build/kernel/kleaf/bazel.sh" ]] || die "Kleaf Bazel launcher is missing"
 [[ -s "$WORKSPACE/build/kernel/kleaf/bazel.WORKSPACE" ]] || die "Kleaf WORKSPACE is missing"
 mkdir -p "$WORKSPACE/tools"
-ln -sfn build/kernel/kleaf/bazel.sh "$WORKSPACE/tools/bazel"
+ln -sfn ../build/kernel/kleaf/bazel.sh "$WORKSPACE/tools/bazel"
 ln -sfn build/kernel/kleaf/bazel.WORKSPACE "$WORKSPACE/WORKSPACE"
 
 for file in build.config.common build.config.aarch64; do
