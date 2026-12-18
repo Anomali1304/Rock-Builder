@@ -11,7 +11,7 @@ on:
         options:
           - r32p1
           - r54p1
-        default: r54p1
+        default: r32p1
       lto:
         description: Link-time optimization mode
         required: true

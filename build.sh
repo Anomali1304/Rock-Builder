@@ -115,7 +115,7 @@ KERNEL_REPO="https://github.com/Asmodeus7999/android_kernel_xiaomi_rock.git"
 KERNEL_BRANCH="6.12"
 
 MODULE_SELECTION="${MODULES:-}"
-MALI_DRIVER="${MALI_DRIVER:-r54p1}"
+MALI_DRIVER="${MALI_DRIVER:-r32p1}"
 case "$MALI_DRIVER" in
     r32p1|r54p1) ;;
     *) die "Unknown MALI_DRIVER: $MALI_DRIVER (expected r32p1 or r54p1)" ;;
