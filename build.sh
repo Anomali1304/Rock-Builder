@@ -674,7 +674,7 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     if grep -Fq "//vendor/mediatek/kernel_modules/gpu/gpu_mali/mali_valhall/mali-r32p1/" "$WORKSPACE/build.log"; then
         die "Build log still contains a Mali R32 Kleaf target; refusing to package this build"
     fi
-    grep -Fq "MALI_RELEASE_NAME=\\\"r54p1-12eac0\\\"" "$MODULES_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1/drivers/gpu/arm/midgard/Kbuild" || die "R54 DDK release marker missing"
+    grep -Fq -- "-DMALI_RELEASE_NAME='\"r54p1-12eac0\"'" "$MODULES_DIR/gpu/gpu_mali/mali_avalon/mali-r54p1/drivers/gpu/arm/midgard/Kbuild" || die "R54 DDK release marker missing"
     log "Verified Mali R54 DDK target and rejected all Mali R32 build targets"
 fi
 
