@@ -423,8 +423,20 @@ for block in stale_blocks:
     source = source.replace(block, "")
 if "mtk_gpu_power_sspm_ipi.h" in source or "MTKGPUPower_model_" in source:
     raise SystemExit("R32-only SWPM/Vinstr API reference remains in R54 MT6789 platform source")
+for old, new, expected in (
+    ("GED_POWER_ON", "true", 2),
+    ("GED_POWER_OFF", "false", 1),
+    ("GPU_PWR_ON", "POWER_ON", 1),
+    ("GPU_PWR_OFF", "POWER_OFF", 1),
+):
+    count = source.count(old)
+    if count != expected:
+        raise SystemExit(f"Expected {expected} R54 power-state uses of {old}, found {count}")
+    source = source.replace(old, new)
+if any(token in source for token in ("GED_POWER_ON", "GED_POWER_OFF", "GPU_PWR_ON", "GPU_PWR_OFF")):
+    raise SystemExit("Legacy R54 power-state constants remain after API adaptation")
 path.write_text(source)
-print("Removed obsolete R32 SWPM/Vinstr hooks from the R54 MT6789 platform source")
+print("Adapted R54 MT6789 SWPM/Vinstr hooks and power-state constants to Asmodeus 6.12 APIs")
 PY
     # The MTK module recipe builds these companion modules from the selected DDK directory.
     mkdir -p "$R54_TARGET/drivers/base/arm"
