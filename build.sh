@@ -467,6 +467,10 @@ PY
     [[ -s "$R54_SOURCE/support/perf_tracker.h" ]] || \
         die "R54 performance tracker compatibility header missing: $R54_SOURCE/support/perf_tracker.h"
     cp -f "$R54_SOURCE/support/perf_tracker.h" "$R54_MIDGARD/include/perf_tracker.h"
+    MBOOT_PARAMS_HEADER="$KERNEL_DIR/drivers/misc/mediatek/include/mt-plat/mboot_params.h"
+    [[ -s "$MBOOT_PARAMS_HEADER" ]] || \
+        die "Kernel mboot_params.h compatibility header missing: $MBOOT_PARAMS_HEADER"
+    cp -f "$MBOOT_PARAMS_HEADER" "$R54_MIDGARD/include/mboot_params.h"
     grep -q -- '-I$(src)/include' "$R54_MIDGARD/Kbuild" || \
         die "R54 Kbuild does not expose the staged support headers"
     # Stage the matching R54 IRQ-monitor API shim. The kernel-tree header
