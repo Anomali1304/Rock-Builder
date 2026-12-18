@@ -438,6 +438,7 @@ if any(token in source for token in ("GED_POWER_ON", "GED_POWER_OFF", "GPU_PWR_O
 path.write_text(source)
 print("Adapted R54 MT6789 SWPM/Vinstr hooks and power-state constants to Asmodeus 6.12 APIs")
 PY
+    python3 "$ROOT_DIR/tools/patch_mali_r54_asmodeus.py" "$R54_TARGET"
     # The MTK module recipe builds these companion modules from the selected DDK directory.
     mkdir -p "$R54_TARGET/drivers/base/arm"
     cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
