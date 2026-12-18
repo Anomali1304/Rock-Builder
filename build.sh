@@ -401,6 +401,31 @@ if [[ "$MALI_DRIVER" == "r54p1" ]]; then
     [[ -s "$R32_PMA_HEADER" ]] || die "Asmodeus r32p1 protected_memory_allocator.h missing"
     mkdir -p "$(dirname "$R54_TARGET")"
     cp -a "$R54_SOURCE" "$R54_TARGET"
+    # This R54 MT6789 platform file retained three R32-only SWPM/Vinstr hooks.
+    # R54 has a different power-model API and does not export those callbacks;
+    # remove the stale guarded include/calls instead of hiding missing symbols.
+    R54_PLATFORM_SOURCE="$R54_TARGET/drivers/gpu/arm/midgard/platform/mt6789/mali_kbase_config_mt6789.c"
+    [[ -s "$R54_PLATFORM_SOURCE" ]] || die "R54 MT6789 platform source missing"
+    python3 - "$R54_PLATFORM_SOURCE" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+stale_blocks = (
+    "#if IS_ENABLED(CONFIG_MTK_GPU_SWPM_SUPPORT)\n#include <mtk_gpu_power_sspm_ipi.h>\n#endif",
+    "#if IS_ENABLED(CONFIG_MTK_GPU_SWPM_SUPPORT)\n\tMTKGPUPower_model_resume();\n#endif",
+    "#if IS_ENABLED(CONFIG_MTK_GPU_SWPM_SUPPORT)\n\tMTKGPUPower_model_suspend();\n#endif",
+)
+for block in stale_blocks:
+    if source.count(block) != 1:
+        raise SystemExit(f"Expected exactly one stale R32 SWPM/Vinstr block, found {source.count(block)}: {block!r}")
+    source = source.replace(block, "")
+if "mtk_gpu_power_sspm_ipi.h" in source or "MTKGPUPower_model_" in source:
+    raise SystemExit("R32-only SWPM/Vinstr API reference remains in R54 MT6789 platform source")
+path.write_text(source)
+print("Removed obsolete R32 SWPM/Vinstr hooks from the R54 MT6789 platform source")
+PY
     # The MTK module recipe builds these companion modules from the selected DDK directory.
     mkdir -p "$R54_TARGET/drivers/base/arm"
     cp -a "$R32_BASE/memory_group_manager" "$R54_TARGET/drivers/base/arm/"
