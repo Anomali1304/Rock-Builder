@@ -20,8 +20,9 @@ def main(root: pathlib.Path) -> None:
     common_c = base / "platform/mtk_platform_common/mtk_platform_common.c"
     common_h = base / "platform/mtk_platform_common.h"
     dvfs_c = base / "platform/mtk_platform_common/mtk_platform_dvfs.c"
+    dvfs_h = base / "platform/mtk_platform_common/mtk_platform_dvfs.h"
     pm_c = base / "backend/gpu/mali_kbase_pm_driver.c"
-    for path in (common_c, common_h, dvfs_c, pm_c):
+    for path in (common_c, common_h, dvfs_c, dvfs_h, pm_c):
         if not path.is_file():
             raise SystemExit(f"Required R54 source missing: {path}")
 
@@ -90,6 +91,33 @@ def main(root: pathlib.Path) -> None:
         )
     dvfs_c.write_text(dvfs)
 
+    # The Asmodeus GED provider only exports the standard single-GPU commit
+    # callback; it has neither the R54 dual-commit pointer nor timer pointer.
+    dvfs = dvfs_c.read_text()
+    for line, label in (
+        ("\tged_dvfs_gpu_freq_dual_commit_fp = mtk_common_ged_dvfs_dual_commit;\n", "dual-commit callback registration"),
+        ("\tged_dvfs_gpu_freq_dual_commit_fp = NULL;\n", "dual-commit callback teardown"),
+        ("\tmtk_get_system_timer_fp = mtk_common_get_system_timer;\n", "system-timer callback registration"),
+        ("\tmtk_get_system_timer_fp = NULL;\n", "system-timer callback teardown"),
+    ):
+        dvfs = replace_exact(dvfs, line, "", 1, f"remove unsupported {label}")
+    dvfs_c.write_text(dvfs)
+
+    dvfs_header = dvfs_h.read_text()
+    dual_pointer = (
+        "extern void (*ged_dvfs_gpu_freq_dual_commit_fp)(unsigned long gpuNewFreqID,\n"
+        "             unsigned long stackNewFreqID, int *pbCommited);\n"
+    )
+    dvfs_header = replace_exact(dvfs_header, dual_pointer, "", 1, "remove unavailable GED dual-commit pointer declaration")
+    dvfs_header = replace_exact(
+        dvfs_header,
+        "extern u64 (*mtk_get_system_timer_fp)(void);\n",
+        "",
+        1,
+        "remove unavailable system-timer callback pointer declaration",
+    )
+    dvfs_h.write_text(dvfs_header)
+
     pm = pm_c.read_text()
     pm = replace_exact(
         pm,
@@ -102,10 +130,12 @@ def main(root: pathlib.Path) -> None:
 
     # Fail closed if any of the missing provider symbols or removed platform
     # wrappers remain in the bridge, header, utilization path, or PM callsites.
-    changed_files = (common_c, common_h, dvfs_c, pm_c)
+    changed_files = (common_c, common_h, dvfs_c, dvfs_h, pm_c)
     forbidden = unsupported + (
         "mtk_common_ged_dvfs_write_sysram_last_commit_dual()",
         "util_ex->delta_time",
+        "ged_dvfs_gpu_freq_dual_commit_fp",
+        "mtk_get_system_timer_fp",
     )
     remnants = [
         (str(path), token)
