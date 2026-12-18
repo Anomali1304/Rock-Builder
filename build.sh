@@ -371,7 +371,13 @@ else
         mkdir -p "$(dirname "$MODULES_DIR")"
         ln -sfn "$SOURCE_MODULES_DIR" "$MODULES_DIR"
     else
-        log "No in-tree vendor modules found. Disabling EXT_MODULES."
+        # The rock_dist target always references the external MTK module package.
+        # Fall back to the matching module tree instead of leaving Kleaf with a
+        # dangling //vendor/mediatek/kernel_modules package reference.
+        log "No in-tree vendor modules found. Fetching the matching external module tree."
+        mkdir -p "$(dirname "$MODULES_DIR")"
+        git clone --depth=1 --single-branch --branch "$EXTERNAL_MODULES_BRANCH" \
+            "$EXTERNAL_MODULES_REPO" "$MODULES_DIR"
     fi
 fi
 
