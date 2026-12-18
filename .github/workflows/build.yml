@@ -102,6 +102,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl dwarves flex git jq libelf-dev libssl-dev llvm python-is-python3 python3 rsync unzip wget zip zstd
 
+      - name: Restore Bazel disk and repository cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/bazel-disk
+            ~/.cache/bazel-repo
+          key: rock-612-bazel-${{ runner.os }}-${{ hashFiles('build.sh', 'config/**', 'modules/**', 'gpu/**', 'panel/**') }}-${{ github.sha }}
+          restore-keys: |
+            rock-612-bazel-${{ runner.os }}-${{ hashFiles('build.sh', 'config/**', 'modules/**', 'gpu/**', 'panel/**') }}-
+            rock-612-bazel-${{ runner.os }}-
+            rock-612-bazel-
+
       - name: Build kernel and package modules
         run: bash build.sh
 

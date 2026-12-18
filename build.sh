@@ -659,10 +659,15 @@ rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
 export KCFLAGS="${KCFLAGS:+$KCFLAGS }-Wno-unused-command-line-argument"
+BAZEL_DISK_CACHE="${BAZEL_DISK_CACHE:-$HOME/.cache/bazel-disk}"
+BAZEL_REPO_CACHE="${BAZEL_REPO_CACHE:-$HOME/.cache/bazel-repo}"
+mkdir -p "$BAZEL_DISK_CACHE" "$BAZEL_REPO_CACHE"
 
 log "Building ViceVersa for POCO M5 (rock / stone, MT6789) with Android Kleaf (LTO=$LTO_MODE)"
 cd "$WORKSPACE"
 tools/bazel run \
+    --disk_cache="$BAZEL_DISK_CACHE" \
+    --repository_cache="$BAZEL_REPO_CACHE" \
     --jobs="$(nproc)" \
     --notrim \
     --lto="$LTO_MODE" \
