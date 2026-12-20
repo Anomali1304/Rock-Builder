@@ -50,8 +50,16 @@ The kernel source and target device are fixed by this builder. Only the build co
 | GPU maximum frequency | 1100 MHz | 1100–1500 MHz in 25 MHz steps. 1100 MHz retains the stock OPP ceiling. |
 | Panel refresh rates | Empty | Optional comma-separated rates from 4–90 Hz, up to 12 modes. Empty retains stock modes. |
 | Panel 92 Hz OC | Disabled | Replaces the 90 Hz mode with a 92 Hz experimental mode. |
-| Clone external modules | Disabled | Uses the Asmodeus external MTK modules tree when enabled. |
 | Fix PBM CPU/GPU units | Disabled | Converts Linux 6.12 Energy Model CPU power from µW to the mW scale used by PBM. Enable to fix the low-battery CPU/GPU frequency clamp. |
+
+External MediaTek modules from the Asmodeus `6.12` tree are always cloned because the selected kernel source does not contain an in-tree `vendor/mediatek/kernel_modules` tree.
+
+### Root integration hook modes
+
+- **Vanilla** — no KernelSU integration.
+- **KernelSU-Next** — `dev-susfs` integration with hybrid hook behavior.
+- **BakaSU** — SUSFS Inline Hook is required; the build stops if SUSFS cannot be integrated.
+- **SukiSU Nova** — official `builtin` branch with SUSFS Inline Hook support; the build stops if SUSFS cannot be integrated.
 
 
 ## GPU frequency table
