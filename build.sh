@@ -122,16 +122,9 @@ if any(token in source for token in (
 path.write_text(source)
 PY
             install_susfs
+            [[ "$SUSFS_READY" == true ]] || die "BakaSU requires successful SUSFS Inline Hook integration"
             {
-                printf '\nCONFIG_KSU=y\n'
-                if [[ "$SUSFS_READY" == true ]]; then
-                    printf 'CONFIG_KSU_SUSFS=y\n'
-                elif grep -q 'ksu_handle_newfstat_ret' "$KERNEL_DIR/fs/stat.c" 2>/dev/null; then
-                    printf 'CONFIG_KSU_MANUAL_HOOK=y\n'
-                else
-                    printf '# CONFIG_KSU_MANUAL_HOOK is not set\n'
-                    printf 'CONFIG_KPROBES=y\nCONFIG_KPROBE_EVENTS=y\n'
-                fi
+                printf '\nCONFIG_KSU=y\nCONFIG_KSU_SUSFS=y\n'
             } >> "$fragment"
             ;;
         SUKISU_NOVA)
