@@ -102,20 +102,23 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 source = path.read_text()
-pattern = r"\nLOCAL_GIT_EXISTS :=.*?\nifdef KBUILD_EXTMOD\n"
+pattern = r"\nLOCAL_GIT_EXISTS :=.*?^KSU_BRANCH_NAME :=[^\n]*\n"
 replacement = (
     "\n# Bazel source archives do not contain .git metadata.\n"
     "KSU_VERSION := 30700\n"
     "KSU_TAG_NAME := main\n"
     "KSU_COMMIT_SHA := vendored\n"
-    "KSU_BRANCH_NAME := main\n\n"
-    "ifdef KBUILD_EXTMOD\n"
+    "KSU_BRANCH_NAME := main\n"
 )
-source, count = re.subn(pattern, replacement, source, count=1, flags=re.S)
+source, count = re.subn(pattern, replacement, source, count=1, flags=re.S | re.M)
 if count != 1:
     raise SystemExit("BakaSU Kbuild git metadata block was not found exactly once")
-if "LOCAL_GIT_EXISTS" in source or "You should use BakaSU as a git submodule" in source:
-    raise SystemExit("BakaSU Kbuild submodule guard remains")
+if any(token in source for token in (
+    "LOCAL_GIT_EXISTS", "You should use BakaSU as a git submodule",
+    "KSU_LOCAL_VERSION :=", "KSU_VERSION := $(shell", "KSU_TAG_NAME    := $(shell",
+    "KSU_COMMIT_SHA  := $(shell", "KSU_BRANCH_NAME := $(shell",
+)):
+    raise SystemExit("BakaSU Kbuild still contains a git metadata lookup")
 path.write_text(source)
 PY
             install_susfs
