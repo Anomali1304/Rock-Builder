@@ -75,7 +75,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: viceversa-mt6789-612
+  # Different root variants may build in parallel; repeated runs of the same
+  # variant remain serialized to avoid competing for the same cache/workload.
+  group: viceversa-mt6789-612-${{ inputs.root_variant }}
   cancel-in-progress: false
 
 jobs:
