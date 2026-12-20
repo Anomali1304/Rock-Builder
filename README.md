@@ -51,6 +51,7 @@ The kernel source and target device are fixed by this builder. Only the build co
 | Panel refresh rates | Empty | Optional comma-separated rates from 4–90 Hz, up to 12 modes. Empty retains stock modes. |
 | Panel 92 Hz OC | Disabled | Replaces the 90 Hz mode with a 92 Hz experimental mode. |
 | Clone external modules | Disabled | Uses the Asmodeus external MTK modules tree when enabled. |
+| Fix PBM CPU/GPU units | Disabled | Converts Linux 6.12 Energy Model CPU power from µW to the mW scale used by PBM. Enable to fix the low-battery CPU/GPU frequency clamp. |
 
 
 ## GPU frequency table

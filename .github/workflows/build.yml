@@ -64,6 +64,11 @@ on:
         required: true
         type: boolean
         default: false
+      fix_pbm_units:
+        description: Fix PBM CPU/GPU power-unit mismatch on battery ≤15%
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -81,6 +86,7 @@ jobs:
       ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' }}
       LTO_MODE: ${{ inputs.lto }}
       CLONE_EXTERNAL_MODULES: ${{ inputs.clone_external_modules }}
+      FIX_PBM_UNITS: ${{ inputs.fix_pbm_units }}
       GPU_OC_TARGET: ${{ inputs.gpu_oc_target }}
       PANEL_REFRESH_RATES: ${{ inputs.panel_refresh_rates }}
       PANEL_OC_92HZ: ${{ inputs.panel_oc_92hz }}

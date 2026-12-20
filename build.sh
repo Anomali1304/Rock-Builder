@@ -120,6 +120,11 @@ KERNEL_NAME="ViceVersa"
 ZIP_PREFIX="$KERNEL_NAME"
 KERNEL_LOCALVERSION="-$KERNEL_NAME"
 CLONE_EXTERNAL="${CLONE_EXTERNAL_MODULES:-false}"
+FIX_PBM_UNITS="${FIX_PBM_UNITS:-false}"
+case "${FIX_PBM_UNITS,,}" in
+    true|false) FIX_PBM_UNITS="${FIX_PBM_UNITS,,}" ;;
+    *) die "Unknown FIX_PBM_UNITS: $FIX_PBM_UNITS (expected true or false)" ;;
+esac
 LTO_MODE="${LTO_MODE:-thin}"
 case "${LTO_MODE,,}" in
     thin|full) LTO_MODE="${LTO_MODE,,}" ;;
@@ -146,6 +151,7 @@ export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 log "Kernel source: $KERNEL_REPO ($KERNEL_BRANCH)"
 log "Root variant: $ROOT_VARIANT"
 log "External modules clone: $CLONE_EXTERNAL"
+log "PBM CPU/GPU unit fix: $FIX_PBM_UNITS"
 log "LTO mode: $LTO_MODE"
 log "Module selection: ${MODULE_SELECTION:-ALL}"
 if [[ "$PANEL_PATCH" == true ]]; then
@@ -214,6 +220,37 @@ if 'CONFIG_ARCH_MEDIATEK=y' not in fragment:
     raise SystemExit("Selected Rock fragment is missing CONFIG_ARCH_MEDIATEK=y")
 PY
 log "Validated Asmodeus Linux 6.12 source commit $SOURCE_COMMIT"
+
+if [[ "$FIX_PBM_UNITS" == "true" ]]; then
+    PBM_SOURCE="$KERNEL_DIR/drivers/misc/mediatek/pbm/mtk_pbm.c"
+    [[ -s "$PBM_SOURCE" ]] || die "PBM source missing: $PBM_SOURCE"
+    python3 - "$PBM_SOURCE" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+
+old_compare = """\t\tif (power >= table->state[i].power)\n"""
+new_compare = """\t\tif ((u64)power * 1000 >= table->state[i].power)\n"""
+if source.count(old_compare) != 1:
+    raise SystemExit("PBM CPU power comparison pattern is missing or ambiguous")
+source = source.replace(old_compare, new_compare)
+
+old_return = """\tpower = table->state[i].power;\n"""
+new_return = """\t/* PBM budgets are mW; Linux 6.12 EM CPU power is uW. */\n\tpower = (table->state[i].power + 500) / 1000;\n"""
+if source.count(old_return) != 1:
+    raise SystemExit("PBM CPU power return pattern is missing or ambiguous")
+source = source.replace(old_return, new_return)
+
+if "(u64)power * 1000 >= table->state[i].power" not in source:
+    raise SystemExit("PBM mW-to-uW comparison was not applied")
+if "power = (table->state[i].power + 500) / 1000;" not in source:
+    raise SystemExit("PBM uW-to-mW conversion was not applied")
+path.write_text(source)
+PY
+    log "Applied PBM CPU/GPU unit fix: Energy Model uW normalized to PBM mW"
+fi
 
 GPU_HEADER_SOURCE="$ROOT_DIR/gpu/gpufreq_mt6789.h"
 GPU_HEADER_TARGET="$KERNEL_DIR/drivers/gpu/mediatek/gpufreq/v2/include/gpufreq_mt6789.h"
