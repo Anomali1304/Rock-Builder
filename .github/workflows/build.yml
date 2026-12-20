@@ -4,14 +4,6 @@ run-name: ViceVersa Kernel Builder
 on:
   workflow_dispatch:
     inputs:
-      mali_driver:
-        description: Mali kernel driver for the POCO M5 MT6789 platform
-        required: true
-        type: choice
-        options:
-          - r32p1
-          - r54p1
-        default: r32p1
       lto:
         description: Link-time optimization mode
         required: true
@@ -68,7 +60,7 @@ on:
         type: boolean
         default: false
       clone_external_modules:
-        description: Clone the Asmodeus MTK external modules tree. R54 enables this automatically.
+        description: Clone the Asmodeus MTK external modules tree.
         required: true
         type: boolean
         default: false
@@ -85,7 +77,6 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 240
     env:
-      MALI_DRIVER: ${{ inputs.mali_driver }}
       MODULES: ${{ inputs.modules }}
       ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' }}
       LTO_MODE: ${{ inputs.lto }}

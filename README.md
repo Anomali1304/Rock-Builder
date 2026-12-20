@@ -44,28 +44,14 @@ The kernel source and target device are fixed by this builder. Only the build co
 
 | Input | Default | Description |
 |---|---|---|
-| Mali driver | `r54p1` | Selects `r32p1` or experimental `r54p1`. |
 | LTO | Thin | Selects Thin or Full LTO. |
 | Root variant | Vanilla | Vanilla, KernelSU-Next, or BakaSU. |
 | Modules | Empty | Empty selects the complete configured module inventory. Otherwise, provide comma-separated module basenames. |
 | GPU maximum frequency | 1100 MHz | 1100–1500 MHz in 25 MHz steps. 1100 MHz retains the stock OPP ceiling. |
 | Panel refresh rates | Empty | Optional comma-separated rates from 4–90 Hz, up to 12 modes. Empty retains stock modes. |
 | Panel 92 Hz OC | Disabled | Replaces the 90 Hz mode with a 92 Hz experimental mode. |
-| Clone external modules | Disabled | Uses the Asmodeus external MTK modules tree when enabled. Mali R54 automatically requires and enables this source. |
+| Clone external modules | Disabled | Uses the Asmodeus external MTK modules tree when enabled. |
 
-## Mali driver
-
-### R32p1
-
-Uses the Mali Valhall R32p1 implementation selected by the Asmodeus kernel source.
-
-### R54p1 Avalon / Job Manager
-
-The experimental R54 option imports the MT6789 Mali Avalon DDK from the [Transsion 6.12 kernel modules tree](https://github.com/mt6789-transsion/android_vendor_mediatek_kernel_modules-6.12/tree/lineage-23.2), branch `lineage-23.2`.
-
-The MGM and PMA companion sources are taken from [Asmodeus MTK kernel modules](https://github.com/Asmodeus7999/MTK_kernel_modules/tree/6.12). The builder adapts the Kbuild and Kleaf integration and checks that the R54 Mali target is selected instead of the R32 target.
-
-Compilation does not prove compatibility with the installed GLES/Vulkan userspace, GPU DVFS, power management, thermal controls, suspend/resume, or sustained workloads. Treat R54 output as bring-up software until it passes device testing.
 
 ## GPU frequency table
 
@@ -126,7 +112,6 @@ ZIP creation and structural checks do not replace device-side installation and b
 
 - [Asmodeus7999 Rock Kernel, branch 6.12](https://github.com/Asmodeus7999/android_kernel_xiaomi_rock/tree/6.12) — device kernel source and Kleaf configuration.
 - [Asmodeus7999 MTK Kernel Modules, branch 6.12](https://github.com/Asmodeus7999/MTK_kernel_modules/tree/6.12) — external MediaTek modules and MGM/PMA companion sources.
-- [Transsion MT6789 Kernel Modules, branch lineage-23.2](https://github.com/mt6789-transsion/android_vendor_mediatek_kernel_modules-6.12/tree/lineage-23.2) — experimental Mali R54 DDK source.
 - [Android Common Kernel](https://android.googlesource.com/kernel/common/) — Android common kernel project.
 - [Android Kernel Manifest, common-android16-6.12-lts](https://android.googlesource.com/kernel/manifest/+/refs/heads/common-android16-6.12-lts) — GKI/Kleaf build environment and hermetic toolchain.
 - [KernelSU-Next](https://github.com/pershoot/KernelSU-Next/tree/dev-susfs) — optional root integration.
