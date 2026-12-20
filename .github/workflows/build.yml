@@ -20,6 +20,7 @@ on:
           - Vanilla
           - KSU Next
           - BakaSU
+          - SukiSU Nova
         default: Vanilla
       modules:
         description: Module basenames separated by commas. Empty selects the full 386-entry package inventory.
@@ -83,7 +84,7 @@ jobs:
     timeout-minutes: 240
     env:
       MODULES: ${{ inputs.modules }}
-      ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' }}
+      ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' || inputs.root_variant == 'SukiSU Nova' && 'SUKISU_NOVA' }}
       LTO_MODE: ${{ inputs.lto }}
       CLONE_EXTERNAL_MODULES: ${{ inputs.clone_external_modules }}
       FIX_PBM_UNITS: ${{ inputs.fix_pbm_units }}

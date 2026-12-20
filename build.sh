@@ -91,6 +91,33 @@ setup_root_variant() {
                 https://github.com/Baka-SU/BakaSU.git "$KERNEL_DIR/KernelSU"
             [[ -s "$KERNEL_DIR/KernelSU/kernel/setup.sh" ]] || die "BakaSU kernel/setup.sh missing"
             (cd "$KERNEL_DIR" && bash KernelSU/kernel/setup.sh main)
+            # Bazel sandboxes omit .git metadata, but BakaSU's Kbuild currently
+            # rejects non-submodule copies and tries to derive its version from git.
+            # Keep the source copy usable in Kleaf by replacing those lookups with
+            # deterministic CI metadata after setup.sh has linked drivers/kernelsu.
+            python3 - "$KERNEL_DIR/drivers/kernelsu/Kbuild" <<'PY'
+import pathlib
+import re
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+pattern = r"\nLOCAL_GIT_EXISTS :=.*?\nifdef KBUILD_EXTMOD\n"
+replacement = (
+    "\n# Bazel source archives do not contain .git metadata.\n"
+    "KSU_VERSION := 30700\n"
+    "KSU_TAG_NAME := main\n"
+    "KSU_COMMIT_SHA := vendored\n"
+    "KSU_BRANCH_NAME := main\n\n"
+    "ifdef KBUILD_EXTMOD\n"
+)
+source, count = re.subn(pattern, replacement, source, count=1, flags=re.S)
+if count != 1:
+    raise SystemExit("BakaSU Kbuild git metadata block was not found exactly once")
+if "LOCAL_GIT_EXISTS" in source or "You should use BakaSU as a git submodule" in source:
+    raise SystemExit("BakaSU Kbuild submodule guard remains")
+path.write_text(source)
+PY
             install_susfs
             {
                 printf '\nCONFIG_KSU=y\n'
@@ -102,6 +129,22 @@ setup_root_variant() {
                     printf '# CONFIG_KSU_MANUAL_HOOK is not set\n'
                     printf 'CONFIG_KPROBES=y\nCONFIG_KPROBE_EVENTS=y\n'
                 fi
+            } >> "$fragment"
+            ;;
+        SUKISU_NOVA)
+            log "Installing SukiSU Nova"
+            git clone --depth=1 --single-branch --branch main \
+                https://github.com/SukiSU-Nova/SukiSU-Nova.git "$KERNEL_DIR/KernelSU"
+            [[ -s "$KERNEL_DIR/KernelSU/kernel/Kconfig" ]] || die "SukiSU Nova kernel/Kconfig missing"
+            ln -sfn ../KernelSU/kernel "$KERNEL_DIR/drivers/kernelsu"
+            grep -q 'obj-y += kernelsu/' "$KERNEL_DIR/drivers/Makefile" || \
+                printf '\nobj-y += kernelsu/\n' >> "$KERNEL_DIR/drivers/Makefile"
+            grep -q 'source "drivers/kernelsu/Kconfig"' "$KERNEL_DIR/drivers/Kconfig" || \
+                printf '\nsource "drivers/kernelsu/Kconfig"\n' >> "$KERNEL_DIR/drivers/Kconfig"
+            {
+                # SukiSU Nova main uses runtime hooks; its Kconfig requires
+                # KPROBES and EXT4_FS rather than the obsolete manual-hook flags.
+                printf '\nCONFIG_KSU=y\nCONFIG_KPROBES=y\nCONFIG_KPROBE_EVENTS=y\nCONFIG_EXT4_FS=y\n'
             } >> "$fragment"
             ;;
         *)
@@ -570,9 +613,10 @@ cp "$IMAGE" "$STAGE_DIR/$IMAGE_NAME"
 SAFE_PREFIX="${ZIP_PREFIX//[^A-Za-z0-9._-]/-}"
 BUILD_STAMP="$(date -u '+%Y%m%d-%H%M')"
 ROOT_VARIANT_LABEL="$ROOT_VARIANT"
-if [[ "$ROOT_VARIANT" == "BAKASU" ]]; then
-    ROOT_VARIANT_LABEL="BakaSU"
-fi
+case "$ROOT_VARIANT" in
+    BAKASU) ROOT_VARIANT_LABEL="BakaSU" ;;
+    SUKISU_NOVA) ROOT_VARIANT_LABEL="SukiSU-Nova" ;;
+esac
 KERNEL_ZIP="$SAFE_PREFIX-Kernel-${ROOT_VARIANT_LABEL}-$BUILD_STAMP.zip"
 MODULES_ZIP="$SAFE_PREFIX-Modules-${ROOT_VARIANT_LABEL}-$BUILD_STAMP.zip"
 

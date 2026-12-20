@@ -45,7 +45,7 @@ The kernel source and target device are fixed by this builder. Only the build co
 | Input | Default | Description |
 |---|---|---|
 | LTO | Thin | Selects Thin or Full LTO. |
-| Root variant | Vanilla | Vanilla, KernelSU-Next, or BakaSU. |
+| Root variant | Vanilla | Vanilla, KernelSU-Next, BakaSU, or SukiSU Nova. |
 | Modules | Empty | Empty selects the complete configured module inventory. Otherwise, provide comma-separated module basenames. |
 | GPU maximum frequency | 1100 MHz | 1100–1500 MHz in 25 MHz steps. 1100 MHz retains the stock OPP ceiling. |
 | Panel refresh rates | Empty | Optional comma-separated rates from 4–90 Hz, up to 12 modes. Empty retains stock modes. |
@@ -117,6 +117,7 @@ ZIP creation and structural checks do not replace device-side installation and b
 - [Android Kernel Manifest, common-android16-6.12-lts](https://android.googlesource.com/kernel/manifest/+/refs/heads/common-android16-6.12-lts) — GKI/Kleaf build environment and hermetic toolchain.
 - [KernelSU-Next](https://github.com/pershoot/KernelSU-Next/tree/dev-susfs) — optional root integration.
 - [BakaSU](https://github.com/Baka-SU/BakaSU) — optional root integration.
+- [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) — optional root integration with runtime hooks and KPM support.
 - [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) — optional SUSFS patch source.
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3) — installer framework.
 - [ViceVersa AnyKernel3 fork](https://github.com/Anomali1304/AnyKernel3/tree/rock) — installer tree used by this builder.
