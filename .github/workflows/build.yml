@@ -1,5 +1,5 @@
 name: ViceVersa Kernel Builder
-run-name: ViceVersa Kernel Builder
+run-name: ViceVersa Kernel Builder - ${{ inputs.root_variant }}
 
 on:
   workflow_dispatch:
@@ -94,6 +94,15 @@ jobs:
     steps:
       - name: Checkout builder
         uses: actions/checkout@v4
+
+      - name: Show selected build variant
+        run: |
+          echo "============================================================"
+          echo "ROOT VARIANT : ${{ inputs.root_variant }} ($ROOT_VARIANT)"
+          echo "LTO MODE     : $LTO_MODE"
+          echo "PBM FIX      : $FIX_PBM_UNITS"
+          echo "============================================================"
+          echo "::notice title=Root variant::Building with ${{ inputs.root_variant }} ($ROOT_VARIANT)"
 
       - name: Install build dependencies
         run: |
