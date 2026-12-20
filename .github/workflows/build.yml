@@ -64,7 +64,7 @@ on:
         description: Clone the Asmodeus MTK external modules tree.
         required: true
         type: boolean
-        default: false
+        default: true
       fix_pbm_units:
         description: Fix PBM CPU/GPU power-unit mismatch on battery ≤15%
         required: true
