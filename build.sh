@@ -138,6 +138,26 @@ PY
                 printf '\nobj-y += kernelsu/\n' >> "$KERNEL_DIR/drivers/Makefile"
             grep -q 'source "drivers/kernelsu/Kconfig"' "$KERNEL_DIR/drivers/Kconfig" || \
                 printf '\nsource "drivers/kernelsu/Kconfig"\n' >> "$KERNEL_DIR/drivers/Kconfig"
+            # Linux 6.12 changed security_add_hooks() to accept struct lsm_id.
+            # SukiSU builtin still passes the legacy string identifier.
+            python3 - "$KERNEL_DIR/drivers/kernelsu/hook/lsm_hook.c" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+old = 'static struct security_hook_list ksu_hooks[] = {'
+new = 'static struct lsm_id ksu_lsmid = { .name = "ksu" };\n\n' + old
+if source.count(old) != 1:
+    raise SystemExit("SukiSU lsm hook array was not found exactly once")
+source = source.replace(old, new, 1)
+old_call = 'security_add_hooks(ksu_hooks, ARRAY_SIZE(ksu_hooks), "ksu");'
+new_call = 'security_add_hooks(ksu_hooks, ARRAY_SIZE(ksu_hooks), &ksu_lsmid);'
+if source.count(old_call) != 1:
+    raise SystemExit("SukiSU legacy security_add_hooks call was not found exactly once")
+source = source.replace(old_call, new_call, 1)
+path.write_text(source)
+PY
             install_susfs
             [[ "$SUSFS_READY" == true ]] || die "SukiSU Nova builtin requires successful SUSFS integration"
             {
