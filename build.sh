@@ -135,19 +135,22 @@ PY
             } >> "$fragment"
             ;;
         SUKISU_NOVA)
-            log "Installing SukiSU Nova"
+            log "Installing SukiSU Nova builtin with SUSFS Inline Hook"
             git clone --depth=1 --single-branch --branch main \
                 https://github.com/SukiSU-Nova/SukiSU-Nova.git "$KERNEL_DIR/KernelSU"
+            (cd "$KERNEL_DIR/KernelSU" && git fetch --depth=1 origin builtin && git checkout --quiet FETCH_HEAD)
             [[ -s "$KERNEL_DIR/KernelSU/kernel/Kconfig" ]] || die "SukiSU Nova kernel/Kconfig missing"
             ln -sfn ../KernelSU/kernel "$KERNEL_DIR/drivers/kernelsu"
             grep -q 'obj-y += kernelsu/' "$KERNEL_DIR/drivers/Makefile" || \
                 printf '\nobj-y += kernelsu/\n' >> "$KERNEL_DIR/drivers/Makefile"
             grep -q 'source "drivers/kernelsu/Kconfig"' "$KERNEL_DIR/drivers/Kconfig" || \
                 printf '\nsource "drivers/kernelsu/Kconfig"\n' >> "$KERNEL_DIR/drivers/Kconfig"
+            install_susfs
+            [[ "$SUSFS_READY" == true ]] || die "SukiSU Nova builtin requires successful SUSFS integration"
             {
-                # SukiSU Nova main uses runtime hooks; its Kconfig requires
-                # KPROBES and EXT4_FS rather than the obsolete manual-hook flags.
-                printf '\nCONFIG_KSU=y\nCONFIG_KPROBES=y\nCONFIG_KPROBE_EVENTS=y\nCONFIG_EXT4_FS=y\n'
+                # SukiSU Nova builtin carries SUSFS and uses source-side hooks;
+                # do not silently fall back to the runtime-hook main branch.
+                printf '\nCONFIG_KSU=y\nCONFIG_KSU_SUSFS=y\nCONFIG_EXT4_FS=y\n'
             } >> "$fragment"
             ;;
         *)

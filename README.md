@@ -117,7 +117,7 @@ ZIP creation and structural checks do not replace device-side installation and b
 - [Android Kernel Manifest, common-android16-6.12-lts](https://android.googlesource.com/kernel/manifest/+/refs/heads/common-android16-6.12-lts) — GKI/Kleaf build environment and hermetic toolchain.
 - [KernelSU-Next](https://github.com/pershoot/KernelSU-Next/tree/dev-susfs) — optional root integration.
 - [BakaSU](https://github.com/Baka-SU/BakaSU) — optional root integration.
-- [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) — optional root integration with runtime hooks and KPM support.
+- [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/builtin) — optional root integration using the builtin SUSFS hook path.
 - [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) — optional SUSFS patch source.
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3) — installer framework.
 - [ViceVersa AnyKernel3 fork](https://github.com/Anomali1304/AnyKernel3/tree/rock) — installer tree used by this builder.
