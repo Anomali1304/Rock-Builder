@@ -105,9 +105,8 @@ jobs:
           path: |
             ~/.cache/bazel-disk
             ~/.cache/bazel-repo
-          key: rock-612-bazel-${{ runner.os }}-${{ hashFiles('build.sh', 'config/**', 'modules/**', 'gpu/**', 'panel/**') }}-${{ github.sha }}
+          key: rock-612-bazel-${{ runner.os }}-v1
           restore-keys: |
-            rock-612-bazel-${{ runner.os }}-${{ hashFiles('build.sh', 'config/**', 'modules/**', 'gpu/**', 'panel/**') }}-
             rock-612-bazel-${{ runner.os }}-
             rock-612-bazel-
 
