@@ -60,11 +60,6 @@ on:
         required: true
         type: boolean
         default: false
-      clone_external_modules:
-        description: Clone the Asmodeus MTK external modules tree.
-        required: true
-        type: boolean
-        default: true
       fix_pbm_units:
         description: Fix PBM CPU/GPU power-unit mismatch on battery ≤15%
         required: true
@@ -88,7 +83,6 @@ jobs:
       MODULES: ${{ inputs.modules }}
       ROOT_VARIANT: ${{ inputs.root_variant == 'Vanilla' && 'VANILLA' || inputs.root_variant == 'KSU Next' && 'KSUN' || inputs.root_variant == 'BakaSU' && 'BAKASU' || inputs.root_variant == 'SukiSU Nova' && 'SUKISU_NOVA' }}
       LTO_MODE: ${{ inputs.lto }}
-      CLONE_EXTERNAL_MODULES: ${{ inputs.clone_external_modules }}
       FIX_PBM_UNITS: ${{ inputs.fix_pbm_units }}
       GPU_OC_TARGET: ${{ inputs.gpu_oc_target }}
       PANEL_REFRESH_RATES: ${{ inputs.panel_refresh_rates }}

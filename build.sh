@@ -162,7 +162,6 @@ ROOT_VARIANT="${ROOT_VARIANT:-VANILLA}"
 KERNEL_NAME="ViceVersa"
 ZIP_PREFIX="$KERNEL_NAME"
 KERNEL_LOCALVERSION="-$KERNEL_NAME"
-CLONE_EXTERNAL="${CLONE_EXTERNAL_MODULES:-true}"
 FIX_PBM_UNITS="${FIX_PBM_UNITS:-false}"
 case "${FIX_PBM_UNITS,,}" in
     true|false) FIX_PBM_UNITS="${FIX_PBM_UNITS,,}" ;;
@@ -193,7 +192,7 @@ export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 
 log "Kernel source: $KERNEL_REPO ($KERNEL_BRANCH)"
 log "Root variant: $ROOT_VARIANT"
-log "External modules clone: $CLONE_EXTERNAL"
+log "External modules: always clone $EXTERNAL_MODULES_REPO ($EXTERNAL_MODULES_BRANCH)"
 log "PBM CPU/GPU unit fix: $FIX_PBM_UNITS"
 log "LTO mode: $LTO_MODE"
 log "Module selection: ${MODULE_SELECTION:-ALL}"
@@ -429,27 +428,10 @@ config += (
 )
 fragment.write_text(config)
 PY
-if [[ "$CLONE_EXTERNAL" == "true" ]]; then
-    log "Cloning Asmodeus MTK modules branch $EXTERNAL_MODULES_BRANCH"
-    mkdir -p "$(dirname "$MODULES_DIR")"
-    git clone --depth=1 --single-branch --branch "$EXTERNAL_MODULES_BRANCH" \
-        "$EXTERNAL_MODULES_REPO" "$MODULES_DIR"
-else
-    SOURCE_MODULES_DIR="$KERNEL_DIR/vendor/mediatek/kernel_modules"
-    if [[ -d "$SOURCE_MODULES_DIR" ]]; then
-        log "Using modules included in the selected kernel source"
-        mkdir -p "$(dirname "$MODULES_DIR")"
-        ln -sfn "$SOURCE_MODULES_DIR" "$MODULES_DIR"
-    else
-        # The rock_dist target always references the external MTK module package.
-        # Fall back to the matching module tree instead of leaving Kleaf with a
-        # dangling //vendor/mediatek/kernel_modules package reference.
-        log "No in-tree vendor modules found. Fetching the matching external module tree."
-        mkdir -p "$(dirname "$MODULES_DIR")"
-        git clone --depth=1 --single-branch --branch "$EXTERNAL_MODULES_BRANCH" \
-            "$EXTERNAL_MODULES_REPO" "$MODULES_DIR"
-    fi
-fi
+log "Cloning Asmodeus MTK modules branch $EXTERNAL_MODULES_BRANCH"
+mkdir -p "$(dirname "$MODULES_DIR")"
+git clone --depth=1 --single-branch --branch "$EXTERNAL_MODULES_BRANCH" \
+    "$EXTERNAL_MODULES_REPO" "$MODULES_DIR"
 
 
 # Legacy build.config and mkcompile_h hooks are intentionally not patched.
