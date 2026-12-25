@@ -55,11 +55,19 @@ on:
         required: false
         type: string
         default: ""
-      panel_oc_92hz:
-        description: Replace the 90 Hz panel mode with experimental 92 Hz timing
+      panel_oc_hz:
+        description: Replace the 90 Hz panel mode with an experimental OC mode
         required: true
-        type: boolean
-        default: false
+        type: choice
+        options:
+          - "off"
+          - "92"
+          - "96"
+          - "100"
+          - "105"
+          - "110"
+          - "120"
+        default: "off"
       fix_pbm_units:
         description: Fix PBM CPU/GPU power-unit mismatch on battery ≤15%
         required: true
@@ -86,7 +94,7 @@ jobs:
       FIX_PBM_UNITS: ${{ inputs.fix_pbm_units }}
       GPU_OC_TARGET: ${{ inputs.gpu_oc_target }}
       PANEL_REFRESH_RATES: ${{ inputs.panel_refresh_rates }}
-      PANEL_OC_92HZ: ${{ inputs.panel_oc_92hz }}
+      PANEL_OC_HZ: ${{ inputs.panel_oc_hz }}
     steps:
       - name: Checkout builder
         uses: actions/checkout@v4
