@@ -193,10 +193,10 @@ case "${LTO_MODE,,}" in
 esac
 
 PANEL_REFRESH_RATES="${PANEL_REFRESH_RATES:-}"
-PANEL_OC_92HZ="${PANEL_OC_92HZ:-false}"
+PANEL_OC_HZ="${PANEL_OC_HZ:-off}"
 PANEL_SOURCE_REL="drivers/gpu/drm/panel/panel-nt36672c-tianma-fhdp-dsi-vdo-90hz-l19a.c"
 PANEL_PATCH=false
-if [[ -n "${PANEL_REFRESH_RATES//[[:space:]]/}" || "$PANEL_OC_92HZ" == "true" ]]; then
+if [[ -n "${PANEL_REFRESH_RATES//[[:space:]]/}" || "$PANEL_OC_HZ" != "off" ]]; then
     PANEL_PATCH=true
 fi
 
@@ -217,7 +217,7 @@ log "LTO mode: $LTO_MODE"
 log "Module selection: ${MODULE_SELECTION:-ALL}"
 if [[ "$PANEL_PATCH" == true ]]; then
     # Validate the panel options now so a typo fails before the long source sync.
-    python3 "$ROOT_DIR/panel/generate_panel_modes.py" --check "$PANEL_REFRESH_RATES" "$PANEL_OC_92HZ"
+    python3 "$ROOT_DIR/panel/generate_panel_modes.py" --check "$PANEL_REFRESH_RATES" "$PANEL_OC_HZ"
 else
     log "Panel refresh modes: stock"
 fi
@@ -359,7 +359,7 @@ fi
 if [[ "$PANEL_PATCH" == true ]]; then
     PANEL_SOURCE="$KERNEL_DIR/$PANEL_SOURCE_REL"
     [[ -s "$PANEL_SOURCE" ]] || die "Panel driver source missing: $PANEL_SOURCE_REL"
-    python3 "$ROOT_DIR/panel/generate_panel_modes.py" "$PANEL_SOURCE" "$PANEL_REFRESH_RATES" "$PANEL_OC_92HZ"
+    python3 "$ROOT_DIR/panel/generate_panel_modes.py" "$PANEL_SOURCE" "$PANEL_REFRESH_RATES" "$PANEL_OC_HZ"
     log "Applied panel refresh-rate modes"
 fi
 
