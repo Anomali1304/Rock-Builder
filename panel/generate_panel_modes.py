@@ -3,13 +3,14 @@
 come from a user supplied list.
 
 Usage:
-  generate_panel_modes.py --check RATES OC_92HZ
-  generate_panel_modes.py SOURCE.c RATES OC_92HZ
+  generate_panel_modes.py --check RATES OC
+  generate_panel_modes.py SOURCE.c RATES OC
 
-RATES   comma/space separated Hz values (4-90). Sorted ascending, duplicates
-        removed. Empty keeps the stock 30/50/60/90 set.
-OC_92HZ "true" turns the 90 Hz mode into a real 92 Hz mode (pixel clock and
-        DSI PLL/data rate raised by about 2.2 percent).
+RATES  comma/space separated Hz values (4-90). Sorted ascending, duplicates
+       removed. Empty keeps the stock 30/50/60/90 set.
+OC     "off", 92, 96, 100, 105, 110 or 120. Replaces 90 Hz with the OC mode. The pixel clock
+       and DSI link rate are raised for ALL modes, and the lower modes get a
+       longer front porch, so switching modes never changes the link rate.
 """
 import pathlib
 import re
@@ -29,8 +30,9 @@ STOCK = {
 }
 STOCK_LIST = [30, 50, 60, 90]
 
-OC_HZ, OC_CLOCK, OC_VFP = 92, 308722, 54
-OC_PLL, OC_DATA_RATE = 557, 1114          # stock 545 / 1090 scaled by 92/90
+OC_CHOICES = (92, 96, 100, 105, 110, 120)
+OC_VFP = 54                               # same front porch as stock 90 Hz
+STOCK_CLOCK_90, STOCK_DATA_RATE = 302010, 1090
 
 MIN_HZ, MAX_HZ, MAX_MODES = 4, 90, 12     # vtotal is u16 -> 4 Hz is the floor
 U16_MAX = 65535
@@ -59,20 +61,31 @@ def parse_rates(text, oc):
     for hz in rates:
         if hz < MIN_HZ or hz > MAX_HZ:
             fail(f"{hz} Hz is outside {MIN_HZ}-{MAX_HZ} Hz "
-                 f"(92 Hz comes from the OC toggle only)")
+                 f"(higher rates come from the OC option only)")
     rates = sorted(set(rates))
     if oc:
         rates = [hz for hz in rates if hz != 90]
-        rates.append(OC_HZ)
+        rates.append(oc)
     if len(rates) > MAX_MODES:
         fail(f"at most {MAX_MODES} modes are supported, got {len(rates)}")
     return rates
 
 
-def build_entry(hz):
+def oc_link(oc):
+    """Return (pixel clock kHz, data rate, pll clock) for an OC level."""
+    vtotal = VAC + OC_VFP + VSA + VBP
+    clock = round(oc * HTOTAL * vtotal / 1000)
+    data_rate = 2 * round(STOCK_DATA_RATE * clock / STOCK_CLOCK_90 / 2)
+    return clock, data_rate, data_rate // 2
+
+
+def build_entry(hz, oc):
     """Return (clock, vfp, vtotal) for one refresh rate."""
-    if hz == OC_HZ:
-        clock, vfp = OC_CLOCK, OC_VFP
+    if oc:
+        clock = oc_link(oc)[0]
+        vtotal = (VAC + OC_VFP + VSA + VBP if hz == oc
+                  else round(clock * 1000 / (HTOTAL * hz)))
+        vfp = vtotal - VAC - VSA - VBP
     elif hz in STOCK:
         clock, vfp = STOCK[hz]
     else:
@@ -90,6 +103,8 @@ def build_entry(hz):
     if vfp < 8:
         fail(f"{hz} Hz leaves a front porch of {vfp} lines")
     if vrefresh(clock, vtotal) != hz:
+        if oc:
+            fail(f"cannot hit {hz} Hz at the {oc} Hz link rate")
         clock = round(hz * HTOTAL * vtotal / 1000)
         if vrefresh(clock, vtotal) != hz:
             fail(f"cannot hit exactly {hz} Hz with the panel timing")
@@ -102,13 +117,22 @@ def pick_preferred(rates):
     return min(rates, key=lambda r: (abs(r - DEFAULT_HZ), r))
 
 
+def parse_oc(text):
+    value = text.strip().lower()
+    if value in ("", "off", "false"):
+        return 0
+    if value.isdigit() and int(value) in OC_CHOICES:
+        return int(value)
+    fail(f"OC must be off or one of {OC_CHOICES}, got '{text}'")
+
+
 def plan(rates_text, oc_text):
-    oc = oc_text.strip().lower() == "true"
+    oc = parse_oc(oc_text)
     rates = parse_rates(rates_text, oc)
     preferred = pick_preferred(rates)
     entries = []
     for hz in rates:
-        clock, vfp, vtotal = build_entry(hz)
+        clock, vfp, vtotal = build_entry(hz, oc)
         entries.append((hz, clock, vfp, vtotal, hz == preferred))
     return oc, entries
 
@@ -132,26 +156,16 @@ def c_tables(oc, entries):
         lines.append("\t{ %d, %d, %d, %s }," %
                      (hz, clock, vfp, "true" if pref else "false"))
     lines.append("};")
-    if oc:
-        lines += ["", "#define LCM_OC_92HZ"]
     lines.append("#endif\n")
     return "\n".join(lines)
 
 
-def c_params(oc):
+def c_params():
     out = []
-    if oc:
-        out += ["#ifdef LCM_OC_92HZ",
-                "static struct mtk_panel_params ext_params_92hz;",
-                "#endif", ""]
     out.append("""static struct mtk_panel_params *lcm_params_for_hz(unsigned int hz)
 {
 	if (hz == 60)
 		return &ext_params;
-#ifdef LCM_OC_92HZ
-	if (hz == 92)
-		return &ext_params_92hz;
-#endif
 	if (hz > 50)
 		return &ext_params_90hz;
 	if (hz > 30)
@@ -243,13 +257,21 @@ C_GET_MODES = """static int lcm_get_modes(struct drm_panel *panel, struct drm_co
 }
 """
 
-C_PROBE_92 = """#if defined(PROJECT_ROCK) && defined(LCM_OC_92HZ)
-	/* 92 Hz overclock: same panel parameters, DSI PLL/data rate scaled. */
-	ext_params_92hz = ext_params_90hz;
-	ext_params_92hz.pll_clk = %d;
-	ext_params_92hz.data_rate = %d;
-#endif
-""" % (OC_PLL, OC_DATA_RATE)
+def c_probe_oc(oc):
+    """Raise the DSI link rate in every mode's panel parameters."""
+    clock, data_rate, pll = oc_link(oc)
+    # Stock idle porch (2070 lines) equals the 50 Hz porch; keep that meaning.
+    low_vfp = round(clock * 1000 / (HTOTAL * 50)) - VAC - VSA - VBP
+    lines = ["#ifdef PROJECT_ROCK", f"\t/* {oc} Hz overclock. */"]
+    for name in ("ext_params", "ext_params_90hz",
+                 "ext_params_50hz", "ext_params_30hz"):
+        lines.append(f"\t{name}.pll_clk = {pll};")
+        lines.append(f"\t{name}.data_rate = {data_rate};")
+    for name in ("ext_params", "ext_params_90hz"):
+        lines.append(f"\t{name}.vfp_low_power = {low_vfp};")
+    lines.append("#endif\n")
+    return "\n".join(lines)
+
 
 RE_MODES = re.compile(
     r"#ifdef PROJECT_ROCK\n[^#]*?static struct drm_display_mode performance_mode = \{"
@@ -278,13 +300,20 @@ def patch_source(path, rates_text, oc_text):
     if "lcm_rates" in text:
         fail("panel source is already patched")
 
+    # The kernel tree never defines PROJECT_ROCK, which would compile out
+    # every mode except 60 Hz. Define it in this driver only.
+    anchor = "#define CONFIG_MTK_PANEL_EXT\n"
+    if text.count(anchor) != 1:
+        fail("cannot locate CONFIG_MTK_PANEL_EXT define in the panel source")
+    text = text.replace(anchor, anchor + "#define PROJECT_ROCK\n", 1)
+
     text = replace_once(text, RE_MODES, c_tables(oc, entries), "mode table")
-    text = replace_once(text, RE_PARAMS, c_params(oc), "ext_param set/get")
+    text = replace_once(text, RE_PARAMS, c_params(), "ext_param set/get")
     text = replace_once(text, RE_GET_MODES, C_GET_MODES, "lcm_get_modes")
     if text.count(PROBE_ANCHOR) != 1:
         fail("cannot locate mtk_panel_tch_handle_reg() call in lcm_probe")
     if oc:
-        text = text.replace(PROBE_ANCHOR, C_PROBE_92 + PROBE_ANCHOR, 1)
+        text = text.replace(PROBE_ANCHOR, c_probe_oc(oc) + PROBE_ANCHOR, 1)
 
     path.write_text(text)
     print_plan(oc, entries)
@@ -294,8 +323,9 @@ def print_plan(oc, entries):
     print("Panel refresh modes (index order):")
     for i, (hz, clock, vfp, vtotal, pref) in enumerate(entries):
         note = " [default]" if pref else ""
-        if hz == OC_HZ:
-            note += f" [OC: pll {OC_PLL}, data rate {OC_DATA_RATE}]"
+        if hz == oc:
+            _, data_rate, pll = oc_link(oc)
+            note += f" [OC: pll {pll}, data rate {data_rate}]"
         print(f"  {i}: {hz:>3} Hz  clock {clock}  vfp {vfp}  vtotal {vtotal}{note}")
 
 
@@ -307,7 +337,7 @@ def main(argv):
     if len(argv) == 4:
         patch_source(pathlib.Path(argv[1]), argv[2], argv[3])
         return
-    fail("usage: generate_panel_modes.py [--check] [SOURCE.c] RATES OC_92HZ")
+    fail("usage: generate_panel_modes.py [--check] [SOURCE.c] RATES OC")
 
 
 if __name__ == "__main__":
